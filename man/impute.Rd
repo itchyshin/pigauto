@@ -123,9 +123,9 @@ Positive integer giving the number of prediction
 diagnostic draws (default \code{1}). With multiple draws, pigauto
 perturbs each latent cell independently using its baseline SD.
 GNN dropout also varies across runs when \code{gnn = TRUE}. The
-\code{pool_method} combines the decoded draws into one completed table.
+\code{pool_method} combines the decoded draws into one completed data set.
 Where available, inspect the diagnostic draws in
-\code{prediction$imputed_datasets}. For several completed datasets,
+\code{prediction$imputed_datasets}. For several completed data sets,
 use \code{\link{multi_impute}} and set \code{m}. Check whether the
 chosen method supports your downstream analysis.}
 
@@ -461,7 +461,7 @@ Invisibly returns \code{x}.
 \description{
 Fill missing values in a trait table using a phylogenetic tree. Start with
 \code{impute(traits, tree)}, then call \code{\link{completed_data}} for the
-completed table. The default is one joint model of all traits together, which
+completed data set. The default is one joint model of all traits together, which
 follows the tree (see "One joint model for all traits"). Set
 \code{gnn = TRUE} to add the optional neural network.
 }

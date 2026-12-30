@@ -50,7 +50,7 @@ smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, i
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
 28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a
-measured mass, its closest relative lacks one 16% of the time, twice the overall
+measured mass, its closest relative on the tree lacks one 19% of the time, more than twice the overall
 rate of 8%. To see the pattern in your own table,
 [plot the gaps](visualisation.html#see-where-the-gaps-are).
 

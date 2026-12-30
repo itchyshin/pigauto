@@ -271,7 +271,7 @@ For discrete traits, this affects diagnostic conformal draws only.}
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}. Each
 named column is coerced to an ordered factor with exactly those levels
-before type detection, and the completed datasets return it as an
+before type detection, and the completed data sets return it as an
 ordered factor. Observed values absent from the declared levels are an
 error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
 
@@ -462,7 +462,7 @@ For what we tested with these draws, see "Draws from one joint model" below.
 With the default \code{draws_method = "auto"}, the gaps are drawn from the joint model;
 unsupported inputs produce an error explaining why.
 Conformal and MC-dropout diagnostics require explicit selection.
-The completed datasets of these two are for exploring predictions only.
+The completed data sets of these two are for exploring predictions only.
 \code{with_imputations()} refuses them for downstream analysis.
 The bounds from \code{impute()} instead describe a prediction
 interval for a particular missing measurement. Check

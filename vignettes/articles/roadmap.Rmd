@@ -79,11 +79,6 @@ too close to zero, above all when traits follow the tree very closely. Still ope
 simulated settings, and were slightly too small when the traits followed the tree strongly
 ([results](validation-results.html#pooled-slope-december)).
 
-### A regression with one incomplete predictor and no tree
-
-When only one continuous predictor has gaps, `multi_impute_analysis()` (deprecated) can fill them without
-the tree. How far can you trust it? We cannot say: our only test, with an earlier version, was too small to tell.
-
 ### The neural network
 
 The network can learn a curve between traits, or in the effect of a covariate. In simulations

@@ -15,7 +15,8 @@
 #'   the rule of [impute()]: a trait whose measured values are all positive is logged, and any other
 #'   numeric trait is not (a message says so when one or a few values stop it). Set it to `TRUE`
 #'   yourself to log every continuous trait; they must then be positive. `FALSE` uses the supplied
-#'   scale. Up to version 0.14.0 the default was `FALSE`.
+#'   scale. Whole numbers are treated like other numbers here, whereas [impute()] takes them as counts. Up to version
+#'   0.14.0 the default was `FALSE`.
 #' @return A data frame with the trait, number of measured species (`n_obs`),
 #'   fitted scale, parameter, estimate, status and any diagnostic message.
 #'   Traits with fewer than 20 observations, constant traits and failed fits

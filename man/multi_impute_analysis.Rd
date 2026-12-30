@@ -39,7 +39,7 @@ predictor in \code{formula} and be the only column containing missing values.}
 restricted to binomial-logit regression. The \code{"lmer"} route is restricted
 to a Gaussian random-intercept model.}
 
-\item{m}{Integer number of completed datasets. Must be at least two.}
+\item{m}{Integer number of completed data sets. Must be at least two.}
 
 \item{auxiliary}{Character vector naming fully observed numeric columns used
 only by the imputation model. They cannot duplicate formula variables.

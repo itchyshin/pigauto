@@ -224,7 +224,8 @@ n_hidden <- nrow(scores)
 Half of the predictions are within `r typical` times the hidden mass, up or
 down, and the worst is `r worst` times off. If we gave every bird the median
 mass, half would be within `r guess` times. So the tree and the other
-traits tell us a good deal about mass. (The "typical error" on the page about
+traits tell us a good deal about mass. (R may print that whole groups of related species have no measured value. That comes from our practice gaps, which hide the nearest
+relatives too, so this test is at least as hard as filling your real gaps.) (The "typical error" on the page about
 [checking predictions](check-accuracy.html) gives large misses more weight, so do not
 compare it with these numbers.)
 

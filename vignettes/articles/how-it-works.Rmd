@@ -316,7 +316,7 @@ the covariates and the relatives. The fit also gives its standard error, which i
 covariances exactly.
 
 A trait with one class only, a trait with too few measured values, and a composition with too few complete rows
-are not in this model. pigauto fills them by the [older method](#older-versions), and says so.
+are not in this model. pigauto fills them by the [older method](#older-method), and says so.
 
 #### How covariates enter the model {#how-covariates-enter}
 
@@ -543,7 +543,7 @@ second: the set-aside values also help to choose the weights of the network, and
 measured values after the errors are calculated. So we do not promise 95% from either kind of interval. The
 [interval results](validation-results.html#prediction-interval-results) show where intervals fell short.
 
-## The older method {#older-versions}
+## The older method {#older-method}
 
 A few traits cannot enter the joint model: a trait with one class only, a trait with too few measured values, and a
 composition with too few complete rows. pigauto fills these one at a time with an older method, and a message names them. It
@@ -562,9 +562,9 @@ also uses the older method when the joint model cannot be fitted.
 | Older method, for traits that the joint model cannot take | `R/fit_baseline.R`, `R/bm_internal.R`, `R/joint_threshold_baseline.R`, `R/ovr_categorical.R` |
 | Attention block | `R/graph_transformer_block.R` |
 
-## Older versions {#older-settings}
+## Older versions {#older-versions}
 
-`trait_model = "older"` uses that method for every trait, as version 0.13.0 did. It is deprecated, like
+`trait_model = "older"` uses the [older method](#older-method) for every trait, as version 0.13.0 did. It is deprecated, like
 `network = "legacy"`, and both will be removed in the next version. Their equations are in the
 [0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 

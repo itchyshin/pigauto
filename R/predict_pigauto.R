@@ -1524,7 +1524,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     }
   }
 
-  # ---- Stochastic completed datasets for prediction diagnostics ------------
+  # ---- Stochastic completed data sets for prediction diagnostics ------------
   imputed_datasets <- if (n_imp > 1L) {
     lapply(decode_results, .fill_likely_zeros, trait_map = trait_map,
            matched = identical(match_observed, "pmm"))

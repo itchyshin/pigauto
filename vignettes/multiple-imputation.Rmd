@@ -622,7 +622,7 @@ because it ignores the uncertainty in the means themselves.
 `impute()` gives numeric traits a standard deviation for each row, if enough species have
 several rows.
 
-The prediction *intervals* from `impute()` are a different output, and you can still use
+The prediction *intervals* from `impute()` are not for a pooled regression, but you can use
 them for single missing values. Their coverage can fall below 95%, for example in small
 trees or when a whole *clade* (a group of relatives) that lacks data evolved much faster than the rest
 (numbers in [`?impute`](../reference/impute.html)).

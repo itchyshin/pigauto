@@ -30,7 +30,7 @@
 #' @param model One of `"lm"`, `"glm"`, or `"lmer"`. The `"glm"` route is
 #'   restricted to binomial-logit regression. The `"lmer"` route is restricted
 #'   to a Gaussian random-intercept model.
-#' @param m Integer number of completed datasets. Must be at least two.
+#' @param m Integer number of completed data sets. Must be at least two.
 #' @param auxiliary Character vector naming fully observed numeric columns used
 #'   only by the imputation model. They cannot duplicate formula variables.
 #'   Derived terms must be created explicitly in `data` before calling this

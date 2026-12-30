@@ -17,6 +17,6 @@ test_that("make_missing_splits() names a wrong fraction or driver column", {
     expect_error(make_missing_splits(X, val_frac = bad), "'val_frac' must be", fixed = TRUE)
   }
   split <- function(col) make_missing_splits(X, seed = 1, mechanism = "MAR_trait", mechanism_args = list(driver_col = col))
-  for (bad in list(0, 9, 1:2, "z", NA)) expect_error(split(bad), "'driver_col' must be", fixed = TRUE)
+  for (bad in list(0, 9, 1:2, "z", "2", NA)) expect_error(split(bad), "'driver_col' must be", fixed = TRUE)
   expect_identical(split("b")$val_idx, split(2)$val_idx)
 })

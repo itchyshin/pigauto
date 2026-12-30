@@ -44,7 +44,7 @@ represented internally as all-missing rows. Posterior samples from BirdTree.org
 (Jetz et al. 2012) are an example; the bundled
 \link{trees300} dataset provides 50 posterior trees for \link{avonet300}.}
 
-\item{m_per_tree}{Number of completed datasets returned per
+\item{m_per_tree}{Number of completed data sets returned per
 tree. The default \code{NULL} is one when there are \code{n_trees} trees or more, and otherwise as many as give at
 least \code{n_trees} data sets in all. With the other \code{draws_method}s the default is one, and all trees are used.
 With \code{draws_method = "mc_dropout"} and the default of one, the

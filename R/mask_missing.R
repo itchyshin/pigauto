@@ -144,7 +144,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
   if (mechanism == "MAR_trait") {
     # (without different values in the driver every cell would be equally likely, which is MCAR)
     driver <- mechanism_args$driver_col %||% 1L
-    if (length(driver) != 1L || !(driver %in% seq_len(p) || driver %in% colnames(X))) {
+    if (length(driver) != 1L || !(if (is.character(driver)) driver %in% colnames(X) else driver %in% seq_len(p))) {
       stop("'driver_col' must be the number or the name of one column of 'X'.", call. = FALSE)
     }
     v <- X[, driver]

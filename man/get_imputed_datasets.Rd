@@ -23,7 +23,7 @@ functions. Datasets from \code{\link[=multi_impute_analysis]{multi_impute_analys
 default (\code{"joint"}); \code{mi$tree_index} records the tree behind each one.
 }
 \description{
-Returns the list of completed datasets stored in a multiple-imputation
+Returns the list of completed data sets stored in a multiple-imputation
 object, equivalent to \code{mi$datasets}.
 }
 \examples{

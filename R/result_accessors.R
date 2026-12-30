@@ -18,7 +18,7 @@ completed_data <- function(result) {
 
 #' Get the completed data sets from multiple imputation
 #'
-#' Returns the list of completed datasets stored in a multiple-imputation
+#' Returns the list of completed data sets stored in a multiple-imputation
 #' object, equivalent to `mi$datasets`.
 #'
 #' @param mi A `pigauto_mi` object from [multi_impute()],
@@ -58,7 +58,7 @@ get_imputed_datasets <- function(mi) {
   data.frame(
     role = c("completed", "prediction", "uncertainty", "conformal", "inference"),
     text = c("Completed data preserve observed cells and fill only modeled missing cells.",
-             "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
+             "Predictions are all-cell diagnostic outputs, not a second completed data set.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
              "Each interval has a nominal 95% level, which holds as far as the model fits the data.",
              paste("This is one filled table. A regression on it treats filled values as measured,",

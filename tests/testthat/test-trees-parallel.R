@@ -19,7 +19,9 @@ par_data <- function(n = 120L, n_trees = 5L) {
 
 # Forking is allowed whatever the test run has loaded, and no option of this machine decides.
 local_forking <- function(env = parent.frame()) {
+  testthat::skip_on_cran()                       # (more than two cores)
   testthat::skip_on_os("windows")
+  testthat::skip_if(identical(.threads_get()$blas, "Accelerate"), "pigauto does not fork with Apple's matrix library")
   testthat::skip_if_not(parallelly::supportsMulticore(), "no forking here")
   testthat::local_mocked_bindings(.torch_started = function() FALSE, .torch_loaded = function() FALSE,
                                   .package = "pigauto", .env = env)
@@ -181,7 +183,9 @@ test_that("with seed = NULL the trees' seeds come from the current stream", {
 })
 
 test_that("trees run side by side after the session has used several matrix threads", {
+  testthat::skip_on_cran()
   testthat::skip_on_os("windows")
+  testthat::skip_if(identical(.threads_get()$blas, "Accelerate"), "pigauto does not fork with Apple's matrix library")
   testthat::skip_if_not(parallelly::supportsMulticore(), "no forking here")
   local_mocked_bindings(.torch_started = function() FALSE, .torch_loaded = function() FALSE)
   withr::local_options(list(pigauto.max_threads = 8L, pigauto.threads = NULL, mc.cores = NULL))

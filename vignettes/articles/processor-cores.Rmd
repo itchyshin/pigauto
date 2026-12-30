@@ -14,8 +14,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 How many processor cores will pigauto take, and can you change it? This matters most on a computer
 that you share with other people, or when you run several analyses at once.
 
-*For anyone who runs pigauto on a server or cluster. Version: 0.14.0.9000
-([how to install it](getting-started.html#install-development)).*
+*For anyone who runs pigauto on a server or cluster. The code runs with version 0.14.0. The faster draws
+and the trees side by side need the [development version](getting-started.html#install-development).*
 
 A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
 OpenBLAS) and Torch (which runs the neural network) can each start many threads, by default about
@@ -32,7 +32,7 @@ the default model (1,000 species, five traits of mixed types, a Linux server, on
 run each), a fit took about 6 seconds with 1, 2 or 8 threads. On a busy computer, more threads can even make a run slower.
 
 For `multi_impute()` on a large table, we recommend `threads = 4`. From version 0.14.0.9000, tables of more than 100 species with yes/no,
-ordered, unordered or zero-heavy traits can also use it in their draws, by running several short chains side by side.
+ordered or unordered traits, or counts with many zeros, can also use it in their draws, by running several short chains side by side.
 We timed 100,000 species (one run each, 50 completed data sets, on a server that was also in use for other work):
 
 | Table | Function | 1 thread | 4 threads | 8 threads |
@@ -138,7 +138,7 @@ system.time(impute(traits, tree, log_transform = FALSE, seed = 1, threads = 8))
 A matrix library may have its own ceiling. The OpenBLAS on our test server works with at most 64
 threads, however many you ask for. For how long large tables take and how much memory they need, see
 [Large trees](large-tree-imputation.html). More threads do not lower the memory needed: in our
-tests the peak was about the same with 1 to 8 threads.
+tests the peak was about the same with 1 and 4 threads, and up to a third higher with 8.
 
 ## Several trees side by side {#trees}
 

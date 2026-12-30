@@ -324,8 +324,8 @@ summary.pigauto_benchmark <- function(object, ...) {
 
 #' Plot a pigauto benchmark
 #'
-#' Creates a multi-panel comparison plot showing the baseline vs pigauto
-#' performance across all simulation scenarios.
+#' \strong{[Deprecated]} It plots the result of [simulate_benchmark()], and both will be removed in the next version. To
+#' compare settings on your own data, use [cross_validate()].
 #'
 #' @param x pigauto_benchmark object.
 #' @param metric character. Which metric to plot: \code{"rmse"} (default), \code{"pearson_r"},

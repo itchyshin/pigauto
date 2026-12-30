@@ -21,7 +21,8 @@ binary. Numeric measurements are continuous. Explicitly declare numeric
 the rule of \code{\link[=impute]{impute()}}: a trait whose measured values are all positive is logged, and any other
 numeric trait is not (a message says so when one or a few values stop it). Set it to \code{TRUE}
 yourself to log every continuous trait; they must then be positive. \code{FALSE} uses the supplied
-scale. Up to version 0.14.0 the default was \code{FALSE}.}
+scale. Whole numbers are treated like other numbers here, whereas \code{\link[=impute]{impute()}} takes them as counts. Up to version
+0.14.0 the default was \code{FALSE}.}
 }
 \value{
 A data frame with the trait, number of measured species (\code{n_obs}),

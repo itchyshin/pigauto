@@ -509,6 +509,7 @@ suggest_next_observation <- function(result, top_n = 10L,
   jt <- .active_joint(result)
   joint <- vapply(trait_map, function(tm) !is.null(jt$at[[tm$name]]), logical(1))
   joint_cells <- joint_species <- NULL
+  older <- character(0)                         # traits that get the older scores beside the joint ones
   if (any(joint)) {
     use <- trait_map[joint]
     if (method == "one_at_a_time") {
@@ -548,11 +549,7 @@ suggest_next_observation <- function(result, top_n = 10L,
       }
       joint_cells <- rbind(v, e)
       trait_map <- trait_map[!joint]
-      apart <- vapply(trait_map, function(tm) tm$type %in% types && anyNA(X[listed, tm$latent_cols[1L]]), NA)
-      if (any(apart)) {
-        message("Not in the joint model: ", paste(vapply(trait_map[apart], `[[`, character(1), "name"), collapse = ", "),
-                ". The scores of such traits come from older formulas for one trait at a time, so do not compare them with the others.")
-      }
+      older <- vapply(trait_map, `[[`, character(1), "name")
     }
   }
 
@@ -811,6 +808,13 @@ suggest_next_observation <- function(result, top_n = 10L,
     }
   }
 
+  if (length(older)) {
+    older <- intersect(older, unlist(lapply(cell_dfs, `[[`, "trait")))
+    if (length(older)) {
+      message("Not in the joint model: ", paste(older, collapse = ", "),
+              ". The scores of such traits come from older formulas for one trait at a time, so do not compare them with the others.")
+    }
+  }
   if (length(cell_dfs) == 0L) {
     out <- data.frame(species = character(0L),
                       trait = character(0L),

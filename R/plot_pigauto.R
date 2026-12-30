@@ -150,16 +150,16 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     pred_j <- .zi_size(size, tm_info)
   }
 
-  has_conformal <- !is.null(pred_result$conformal_lower) &&
-    !is.null(pred_result$conformal_upper) &&
-    trait_name %in% colnames(pred_result$conformal_lower) &&
-    any(is.finite(pred_result$conformal_lower[, trait_name]))
+  lower <- pred_result$interval_lower %||% pred_result$conformal_lower
+  upper <- pred_result$interval_upper %||% pred_result$conformal_upper
+  has_interval <- !is.null(lower) && !is.null(upper) &&
+    trait_name %in% colnames(lower) && any(is.finite(lower[, trait_name]))
 
-  if (has_conformal) {
+  if (has_interval) {
     # The bounds of an ordered trait count its classes from 0.
     from0 <- as.numeric(identical(tm_info$type, "ordinal"))
-    lower_j <- pred_result$conformal_lower[, trait_name] + from0
-    upper_j <- pred_result$conformal_upper[, trait_name] + from0
+    lower_j <- lower[, trait_name] + from0
+    upper_j <- upper[, trait_name] + from0
   } else {
     if (is.null(pred_result$se) || is.null(dim(pred_result$se)) ||
         !trait_name %in% colnames(pred_result$se)) {

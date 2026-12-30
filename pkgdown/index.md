@@ -25,13 +25,13 @@ traits["Nothoprocta_pentlandii", "Mass"] <- NA
 
 result <- impute(traits, tree300, seed = 42)
 completed_data(result)["Nothoprocta_pentlandii", "Mass"]
-#> [1] 311.4352
+#> [1] 311.6261
 ```
 
-The prediction (311 g) is close to the measured mass, but one bird
-cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 142 g
-to 683 g). `impute()` also prints its progress and warns about another trait,
-`Migration`, which [Common pitfalls](articles/common-pitfalls.html) explains.
+The prediction (312 g) is close to the measured mass, but one bird
+cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 131 g
+to 740 g). `impute()` also prints its progress and gives two warnings: the relation of mass with another
+trait is curved, and `Migration` has very uneven classes. [Common pitfalls](articles/common-pitfalls.html) explains the second.
 
 **[Get started with one missing bird body mass](articles/getting-started.html)**
 explains each step, checks the inputs and draws the prediction interval. It uses body mass

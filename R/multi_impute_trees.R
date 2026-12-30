@@ -88,7 +88,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   (Jetz et al. 2012) are an example; the bundled
 #'   [trees300] dataset provides 50 posterior trees for [avonet300].
 #' @param n_trees The number of trees to use with the default draws (default 50). See "The default draws".
-#' @param m_per_tree Number of completed datasets returned per
+#' @param m_per_tree Number of completed data sets returned per
 #'   tree. The default `NULL` is one when there are `n_trees` trees or more, and otherwise as many as give at
 #'   least `n_trees` data sets in all. With the other `draws_method`s the default is one, and all trees are used.
 #'   With `draws_method = "mc_dropout"` and the default of one, the
@@ -941,7 +941,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       tree_index[idx]     <- t
       if (is.null(imputed_mask)) imputed_mask <- res_ref$imputed_mask
 
-      # Pool from the user-facing completed datasets, not raw pred_t$imputed:
+      # Pool from the user-facing completed data sets, not raw pred_t$imputed:
       # completed_i is already in input row order, preserves species_col and
       # observed cells, and represents each of the m_per_tree draws.
       if (is.null(pooled_mean)) {
@@ -1061,7 +1061,7 @@ print.pigauto_mi_trees <- function(x, ...) {
   cat(sprintf("  Trees     : %d posterior phylogenies\n", T_trees))
   cat(sprintf("  Per tree  : %d dataset(s) (%s)\n",
               m_per_tree, method_label))
-  cat(sprintf("  Total     : %d completed datasets\n", M_total))
+  cat(sprintf("  Total     : %d completed data sets\n", M_total))
   cat(sprintf("  Rows      : %d\n", n_rows))
   cat(sprintf("  Traits    : %d -- %s\n", length(trait_cols),
               paste(trait_cols, collapse = ", ")))

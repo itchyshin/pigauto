@@ -6,7 +6,7 @@
 #' between-imputation variance. Correct Rubin arithmetic does not make an
 #' incompatible imputation model inferentially valid. To pool an analysis,
 #' first use [with_imputations()] to fit one eligible downstream model to each
-#' completed dataset, then pass those fits here. Start with the default draws of
+#' completed data set, then pass those fits here. Start with the default draws of
 #' [multi_impute()]. Check its help topic
 #' for input restrictions and inferential limits. This pooling function is
 #' experimental and supports fixed-effect coefficients only. Variance

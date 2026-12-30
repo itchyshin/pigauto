@@ -1018,7 +1018,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #'
 #' @param results A data.frame with columns \code{trait}, \code{type},
 #'   \code{metric}, \code{method}, and \code{value}.  Typically the
-#'   output of \code{\link{compare_methods}}, \code{\link{evaluate}},
+#'   output of \code{\link{evaluate}},
 #'   or reshaped output from \code{\link{evaluate_imputation}}.
 #' @param metric Character.  Which metric to compare.
 #'   Default \code{NULL} auto-selects: \code{"rmse"} for
@@ -1028,7 +1028,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #' @param methods Character vector of length 2: the baseline method
 #'   name and the pigauto method name.  Default
 #'   \code{c("baseline", "pigauto")}, matching the labels returned by
-#'   \code{\link{compare_methods}} and \code{\link{evaluate}}.
+#'   \code{\link{evaluate}}.
 #' @param ... Additional graphical arguments passed to \code{plot()}, such
 #'   as \code{cex.axis}. The function supplies its own \code{xlim},
 #'   \code{ylim}, \code{xlab}, \code{ylab}, \code{yaxt}, \code{main},

@@ -156,6 +156,8 @@ test_that("older scores for a result with the joint model come with a message or
   local_mocked_bindings(.active_joint = function(result) { jt <- real(result); jt$at$b <- NULL; jt })
   expect_message(s <- suggest_next_observation(res, 1000L), "Not in the joint model: b")
   expect_true("b" %in% s$trait)
+  few <- part; few$data$X_scaled[-(1:3), "b"] <- NA                       # (too few values for the older formulas: no score, no message)
+  expect_no_message(s <- suggest_next_observation(few, 1000L), message = "Not in the joint model"); expect_false("b" %in% s$trait)
   local_mocked_bindings(.active_joint = real)
   local_mocked_bindings(.fit_baseline_latent = function(...) stop("no"))
   expect_warning(suggest_next_observation(res), "older ones")

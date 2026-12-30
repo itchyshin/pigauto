@@ -81,7 +81,7 @@ fit_pigauto(
 categorical, \code{zi_count} or \code{multi_proportion} trait together;
 a split with only some of them is refused.}
 
-\item{graph}{list (output of \code{\link{build_phylo_graph}}) or
+\item{graph}{list (output of the deprecated \code{\link{build_phylo_graph}}) or
 \code{NULL} (default): then only the parts that the network reads are
 made, which for \code{network = "columns"} without graph layers are none.
 The fit keeps only those parts.}
@@ -571,7 +571,7 @@ The choice changes the bounds and any coverage calculated from them, in
 same. In \code{evaluate()}, \code{interval_coverage_95} describes the
 intervals that you get, and \code{conformal_coverage_95} always the conformal
 score. In \code{cross_validate()} the
-\code{coverage} column of the \code{$conformal_coverage} table is the
+\code{coverage} column of the \code{$interval_coverage} table is the
 share of hidden values inside the bounds, and the
 \code{interval_method} column says which rule each trait used. The intervals of both
 rules are centred on the model's prediction before

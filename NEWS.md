@@ -23,7 +23,8 @@
   and from 0.4 to 1.3 and 2.2 GB for the larger table.
 - With the same `seed`, the results are the same as with 1 thread, apart from the recorded run times. With
   `seed = NULL` they are not, because one seed for the trees is then drawn from the current random-number stream.
-- Each process holds its own fit, so memory grows with the number of processes.
+- Each process holds its own fit, so memory grows with the number of processes. If you kill the main R process from outside (not with
+  Ctrl-C), stop the processes of the trees too.
 - Without `threads` (and without `options(pigauto.threads = )`), and on Windows, in RStudio, with Apple's matrix
   library or once torch is loaded, the trees run one after the other as before.
 
@@ -58,7 +59,7 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
 
 - The function list on the website is grouped by what you want to do, in the order you do it. Old functions have their
   own group at the end.
-- Help titles and pages say "completed data set" for a filled copy of your table.
+- Help pages and articles say "completed data set" for a filled copy of your table that `multi_impute()` makes.
 - The pages on species names and processor cores now end with a next step. Results from earlier versions and notes
   on deprecated routes are in an "Older versions" section near the end of their page.
 
@@ -66,7 +67,7 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
 
 - `trait_signal()` now has `log_transform = TRUE`, as `impute()` does. A trait whose measured values are all positive is
   logged, and other numeric traits are not. Before, the default was `FALSE`, so estimates for positive traits can differ.
-  Set `log_transform = FALSE` for the old result.
+  Set `log_transform = FALSE` for the old result. If you write `TRUE` yourself, every numeric trait must be positive.
 
 ## `multi_impute()` can use more cores
 

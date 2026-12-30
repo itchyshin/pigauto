@@ -89,7 +89,7 @@ so we set `log_transform = FALSE`.)
 The default model keeps no table of all pairs of species. `far_from_relatives()` and some uses of the
 neural network (`gnn = TRUE`) do. Twice the species then need four times the memory, so above 30,000 species they stop with a message.
 
-Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.
+Time, more than memory, can limit yes/no, ordered, class traits and counts with many zeros with several rows per species.
 In our timings (three rows per species, two numbers and one class trait, 2 threads), `impute()` took 4 s for 200 species with an
 unordered trait of three classes. For 1,000 species it took 7 s with a yes/no trait and 14 s with three classes, and `multi_impute()`
 (50 data sets) 7 s and 9 s. More class traits take longer: 330 rows with three of them took one to two minutes.

@@ -25,7 +25,7 @@
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
 #'   deprecated: it also fits Brownian motion, and gives a warning once in a
 #'   session. Any other value is an error.
-#' @param graph optional list returned by \code{\link{build_phylo_graph}}.
+#' @param graph optional list returned by \code{\link{build_phylo_graph}} (deprecated). Leave it out.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation
 #'   matrix) for fits with covariates. When \code{NULL} (default), each is

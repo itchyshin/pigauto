@@ -36,8 +36,8 @@ differed from the measured mass, and the slope of wing length on body mass ran o
 
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
 trees. The pooled regression needs pigauto 0.14.0 or later ([how to install it](getting-started.html#install-from-github)), and the package
-`nlme`. Each of the two examples takes several minutes on one core of a Linux server. The output and figure
-shown here were saved with version 0.14.0.*
+`nlme`. On one core of a Linux server the first example takes under a minute and the second about five.
+The output of the first was saved with version 0.14.0.9000, the rest with version 0.14.0.*
 
 ## A regression over many trees {#what-you-can-and-cannot-pool}
 
@@ -49,12 +49,12 @@ who treat the true tree as one more missing value.
 library(pigauto)
 data(avonet300, trees300)
 
-df <- avonet300
-rownames(df) <- df$Species_Key
-df$Species_Key <- NULL
+df <- avonet300[c("Mass", "Beak.Length_Culmen", "Tarsus.Length", "Wing.Length")]
+rownames(df) <- avonet300$Species_Key
 common_species <- Reduce(intersect, lapply(trees300, function(tree) tree$tip.label))
+df <- df[rownames(df) %in% common_species, ]
 set.seed(2026L)
-hidden <- sample(which(!is.na(df$Mass) & rownames(df) %in% common_species), 10)
+hidden <- sample(which(!is.na(df$Mass)), 10)
 df$Mass[hidden] <- NA                      # ten masses that we pretend not to know
 
 mi <- multi_impute_trees(df, trees = trees300, seed = 2026L)
@@ -72,15 +72,15 @@ Pooled estimates from 50 multiply-imputed fits (Rubin's rules)
 Confidence level: 95%
 
         term estimate std.error     df statistic    p.value conf.low conf.high
- (Intercept)    3.145    0.1155 14864.     27.24 1.973e-159    2.918     3.371
-   log(Mass)   0.3552  0.009845 14726.     36.08 3.516e-273   0.3359    0.3745
+ (Intercept)    3.143    0.1154 17199.     27.24 5.595e-160    2.917     3.370
+   log(Mass)   0.3554  0.009810 18665.     36.23 9.185e-278   0.3361    0.3746
      fmi     riv
- 0.05754 0.06091
- 0.05781 0.06121
+ 0.05349 0.05639
+ 0.05134 0.05400
 ```
 
-A bird that is 1% heavier has wings about 0.36% longer (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
-tree. Only ten masses are missing here and these 50 trees are alike, so the interval is close to that from one tree (0.338 to 0.375).
+A bird that is 1% heavier has wings about 0.36% longer (95% interval 0.336 to 0.375). The run took under a minute on one core. We gave pigauto only the four numeric traits, because
+filled classes can pull a pooled slope towards zero, and they take longer (about 7 seconds for each tree with the whole table). Only ten masses are missing here and these 50 trees are alike, so the interval is close to that from one tree (0.339 to 0.377).
 
 `with_imputations()` passes the right tree to your function because the function has an argument called `tree`. The filled values and
 the regression must use the same tree. Otherwise the filled values assume one history and the regression another.
@@ -109,7 +109,7 @@ average, not 0.5). That comes from filling classes, not from the trees, and we s
 
 | Your question | Use | Can you pool? |
 |:--|:--|:--|
-| How uncertain is a slope, given the gaps and the tree? | `multi_impute_trees()` | Yes |
+| How uncertain is a slope, given the gaps and the tree? | `multi_impute_trees()` | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route) |
 | How uncertain is a slope, given the gaps and one tree? | `multi_impute()` | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route) |
 | How much does a filled value depend on the tree? | `impute()` on each tree, below | No |
 
@@ -322,6 +322,9 @@ objects). Then change four things in the code above.
 3. Replace `Mass` with your numeric trait. Categories need a different score, such as the
    proportion of correct classes.
 4. Choose how many measured values to hide.
+
+For the pooled regression, first keep only the species that are in every tree, as the first example does. Otherwise the
+fit fails on a tree that lacks one of them, and `pool_mi()` leaves that tree out with a warning.
 
 The loop with `impute()` does not need the trees to have the same species, and a tree may also
 contain species that are not in your table. If one of your species is not in a tree, it keeps

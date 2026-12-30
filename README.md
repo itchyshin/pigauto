@@ -352,7 +352,7 @@ and your estimates biased.
 *Multiple imputation* deals with this by making several completed data sets, each
 with different plausible values. You fit the same model to each data set, then
 combine the estimates with Rubin's rules. The completed data sets that
-`multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
+`multi_impute(traits, tree)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each data set. It takes every trait type,
 compositions included, but we recommend pooling only when every trait in the table is a measurement, a count or a proportion
 ([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names or in `species_col`. `multi_impute()` also takes

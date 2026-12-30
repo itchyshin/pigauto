@@ -121,7 +121,7 @@
 #' @param ordinal_levels named list giving the scientific order of ordinal
 #'   levels, e.g. `list(status = c("LC", "NT", "VU", "EN", "CR"))`. Each
 #'   named column is coerced to an ordered factor with exactly those levels
-#'   before type detection, and the completed datasets return it as an
+#'   before type detection, and the completed data sets return it as an
 #'   ordered factor. Observed values absent from the declared levels are an
 #'   error. See [impute()] / [read_traits()]. Default `NULL`.
 #' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
@@ -416,7 +416,7 @@
 #' With the default \code{draws_method = "auto"}, the gaps are drawn from the joint model;
 #' unsupported inputs produce an error explaining why.
 #' Conformal and MC-dropout diagnostics require explicit selection.
-#' The completed datasets of these two are for exploring predictions only.
+#' The completed data sets of these two are for exploring predictions only.
 #' \code{with_imputations()} refuses them for downstream analysis.
 #' The bounds from \code{impute()} instead describe a prediction
 #' interval for a particular missing measurement. Check
@@ -1041,7 +1041,7 @@ multi_impute <- function(traits, tree, m = 50L,
 }
 
 
-# ---- Internal: M conformal-width completed datasets from one prediction ----
+# ---- Internal: M conformal-width completed data sets from one prediction ----
 # Shared sampling block (P1-11): given a single-pass prediction (`pred`),
 # draws `m` conformal-width stochastic completions and re-aligns each to
 # the user's input row order via build_completed(). Both multi_impute()
@@ -1385,7 +1385,7 @@ print.pigauto_mi <- function(x, ...) {
   ctl <- post$control
   dg <- post$diagnostics
   cat("pigauto posterior multiple imputation (phylogenetic mixed model)\n")
-  cat(sprintf("  M        : %d completed datasets (posterior predictive)\n",
+  cat(sprintf("  M        : %d completed data sets (posterior predictive)\n",
               x$m))
   cat(sprintf("  Species  : %d\n", n_sp))
   cat(sprintf("  Traits   : %d -- %s\n", p, paste(traits, collapse = ", ")))
@@ -1496,9 +1496,7 @@ print.pigauto_mi <- function(x, ...) {
     stop("multi_impute() cannot make completed data sets for a regression here, because ",
          reason, ". No diagnostic fallback was used. ",
          "If your regression does not use the columns that are in the way, leave ",
-         "them out. To see only how much the predictions vary, set ",
-         "draws_method = \"conformal\"; those data sets are not for a regression. ",
-         "For one filled table, use impute(). Other routes are in the article ",
+         "them out. For one filled table with an interval for each gap, use impute(). Other routes are in the article ",
          "'Regression with filled traits'.", call. = FALSE)
   }
   if (rows) {
