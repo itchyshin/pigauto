@@ -142,7 +142,7 @@
 #'   observed values are positive).  Set to \code{character(0)} to disable.
 #'   A name that is not a trait, or a trait with a zero or negative value, is
 #'   an error.
-#' @param log_transform logical.  Legacy parameter: if \code{TRUE} and
+#' @param log_transform logical.  If \code{TRUE} (default) and
 #'   \code{log_cols} is \code{NULL}, log-transform all continuous traits
 #'   with all-positive values. One zero or negative value switches this off
 #'   for the whole trait; if only a few values do so, a message names their
@@ -227,9 +227,13 @@
 #'       column names; \code{NULL} without covariates.}
 #'     \item{trait_names}{Character vector of original trait names.}
 #'     \item{latent_names}{Character vector of latent column names.}
-#'     \item{trait_map}{List of trait descriptors (see Details).}
+#'     \item{trait_map}{List with one entry per trait: its name, type, latent columns, levels,
+#'       mean, SD and whether it was logged.}
+#'     \item{preprocess_center, preprocess_scale}{The \code{center} and \code{scale} used.}
+#'     \item{cov_block}{For each column of \code{covariates}, the number of the covariate
+#'       that it came from.}
 #'     \item{p_latent}{Integer, total number of latent columns.}
-#'     \item{log_transform}{Logical, legacy field (TRUE if any continuous
+#'     \item{log_transform}{Logical (TRUE if any continuous
 #'       trait was log-transformed).}
 #'   }
 #' @examples

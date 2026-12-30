@@ -34,11 +34,15 @@ precedence; otherwise its \code{se_latent} is used when available.}
 
 \item{trait_map}{list of trait descriptors (from \code{pigauto_data}).
 If \code{NULL} and \code{pred} is not a \code{pigauto_pred}, the
-v0.1 all-continuous evaluation is used.}
+v0.1 all-continuous evaluation is used. Not used when \code{pred} is a
+\code{pigauto_pred}, which has its own.}
 }
 \value{
 A \code{data.frame} with columns \code{split}, \code{trait},
-\code{type}, \code{n}, and type-specific metric columns.
+\code{type}, \code{n}, and for each score one column: \code{rmse}, \code{pearson_r},
+\code{coverage_95}, \code{mae}, \code{spearman_rho}, \code{accuracy}, \code{brier},
+\code{zero_accuracy}, \code{aitchison}, \code{rmse_clr} and \code{simplex_mae}. A score that
+does not apply to a trait is \code{NA}.
 }
 \description{
 Computes type-specific metrics for each trait on the validation and test

@@ -37,7 +37,7 @@ traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
 rownames(traits) <- tree$tip.label
 pd <- preprocess_traits(traits, tree)
 splits <- make_missing_splits(pd$X_scaled, trait_map = pd$trait_map)
-fit <- fit_pigauto(pd, tree, splits = splits, epochs = 5L,
+fit <- fit_pigauto(pd, tree, splits = splits,
                    verbose = FALSE)
 # This small test set illustrates the output; it is too small for a
 # stable performance conclusion. Use a held-out design sized for your

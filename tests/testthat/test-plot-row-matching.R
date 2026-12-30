@@ -13,7 +13,7 @@ pr_pred <- function(ids, values, multi = FALSE) {
 pr_label <- function(pred, data, ...) {
   seen <- character()
   local_mocked_bindings(
-    mtext = function(text, ...) seen <<- c(seen, text), .package = "pigauto")
+    legend = function(..., legend) seen <<- c(seen, legend), .package = "pigauto")
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
   plot(pred, type = "scatter", data = data, ...)
@@ -26,21 +26,21 @@ shuffled <- c(5, 2, 8, 1, 7, 3, 6, 4)
 
 test_that("a reordered table is matched to predictions by row name", {
   data <- data.frame(size = truth[shuffled], row.names = ids[shuffled])
-  expect_identical(pr_label(pr_pred(ids, truth), data), "r = 1")
-  expect_identical(pr_label(pr_pred(ids, truth), as.matrix(data)), "r = 1")
+  expect_identical(pr_label(pr_pred(ids, truth), data), "r = 1.00")
+  expect_identical(pr_label(pr_pred(ids, truth), as.matrix(data)), "r = 1.00")
 })
 
 test_that("species_col names the key, whatever other columns hold", {
   data <- data.frame(mate = factor(ids[c(2:8, 1)]), sp = ids[shuffled],
                      size = truth[shuffled])
   expect_identical(pr_label(pr_pred(ids, truth), data, species_col = "sp"),
-                   "r = 1")
+                   "r = 1.00")
 })
 
 test_that("columns are never guessed as the species key", {
   data <- data.frame(sp = ids[shuffled], size = truth[shuffled])
   expect_warning(out <- pr_label(pr_pred(ids, truth), data), "species_col")
-  expect_false(identical(out, "r = 1"))
+  expect_false(identical(out, "r = 1.00"))
 })
 
 test_that("a supplied key that fails is an error, not pairing by position", {
@@ -56,18 +56,18 @@ test_that("a supplied key that fails is an error, not pairing by position", {
 
 test_that("a subset of species still pairs correctly", {
   data <- data.frame(size = truth[shuffled][1:5], row.names = ids[shuffled][1:5])
-  expect_identical(pr_label(pr_pred(ids, truth), data), "r = 1")
+  expect_identical(pr_label(pr_pred(ids, truth), data), "r = 1.00")
 })
 
 test_that("unnamed data keep the documented pairing by position", {
   expect_identical(pr_label(pr_pred(ids, truth), data.frame(size = truth)),
-                   "r = 1")
+                   "r = 1.00")
 })
 
 test_that("names that match no species warn and pair by position", {
   data <- data.frame(size = truth, row.names = paste0("row", 1:8))
   expect_warning(out <- pr_label(pr_pred(ids, truth), data), "by position")
-  expect_identical(out, "r = 1")
+  expect_identical(out, "r = 1.00")
 })
 
 test_that("repeated observations are matched within species", {
@@ -76,7 +76,7 @@ test_that("repeated observations are matched within species", {
   data <- data.frame(sp = obs_sp, size = values)[c(5, 3, 1, 6, 4, 2), ]
   rownames(data) <- NULL
   pred <- pr_pred(obs_sp, values, TRUE)
-  expect_identical(pr_label(pred, data, species_col = "sp"), "r = 1")
+  expect_identical(pr_label(pred, data, species_col = "sp"), "r = 1.00")
   expect_warning(pr_label(pred, data["size"]), "species_col")
   # Which of a species' observations is missing cannot be known.
   expect_error(pr_label(pred, data[-1, ], species_col = "sp"),
@@ -120,8 +120,8 @@ test_that("an out-of-tree ID never sends a keyed table back to position", {
                       size = c(100, values[c(5, 3, 1, 6, 4, 2)]))
   expect_no_warning(out <- pr_label(pr_pred(obs_sp, values, TRUE), extra,
                                     species_col = "sp"))
-  expect_identical(out, "r = 1")
+  expect_identical(out, "r = 1.00")
   one <- data.frame(sp = c("zz", ids[shuffled]), size = c(100, truth[shuffled]))
   expect_identical(pr_label(pr_pred(ids, truth), one, species_col = "sp"),
-                   "r = 1")
+                   "r = 1.00")
 })

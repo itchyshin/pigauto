@@ -10,18 +10,18 @@
 \item{x}{An object of class \code{"pigauto_fit"}.}
 
 \item{type}{Character.
-\code{"history"} (default when a GNN was trained): 2x2 panel of
-training loss components (reconstruction, shrinkage, gate
-regularisation) and validation loss over epochs. The default network
-(\code{network = "columns"}) records only the first two, so the other
-two panels say "no data". A fit with
+\code{"history"} (default when a GNN was trained): one panel for each
+part of the training loss that was recorded, over epochs. The default
+network (\code{network = "columns"}) records reconstruction and
+shrinkage; the older network also records gate regularisation and
+validation loss. A fit with
 \code{gnn = FALSE} (the default) has no training history, so
 \code{plot(fit)} then shows \code{"gates"} instead.
 \code{"gates"}: bar plot of calibrated gate values per trait,
 coloured by trait type (green = continuous, blue = count,
-orange = ordinal, red = binary, purple = categorical). When
-\code{gnn = FALSE}, every weight is zero, so there are no bars
-and the plot says so.
+orange = ordinal, red = binary, purple = categorical). With
+\code{gnn = FALSE}, or when the network improved no trait, every
+weight is zero, so there are no bars and the plot says so.
 \code{"conformal"}: bar plot of conformal prediction scores per
 trait with a dashed median line and its value labelled above the bars.
 Only traits whose intervals use the score are shown. Traits with

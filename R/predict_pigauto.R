@@ -79,8 +79,8 @@
 #' \code{match_observed} or \code{clamp_outliers} can lie outside them.
 #'
 #' **Conformal intervals** (\code{interval_method = "conformal"}) are the older
-#' rule. You get them on request, and for some traits and
-#' settings. They
+#' rule. pigauto still uses them for some traits and settings. Asking for them where each
+#' gap can have its own interval is \strong{deprecated} and will be removed in the next version. They
 #' use whatever \code{conformal_method} the fit was trained with
 #' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 #' constant across rows: each target cell's phylogenetic locality (mean
@@ -96,13 +96,11 @@
 #' values as they cover the stored ones. An interval lying wholly below 0.001
 #' (or above 0.999) is widened to that value. Predicted values do not change.
 #'
-#' **\code{zi_count} conformal intervals are conditional on non-zero.**
-#' \code{conformal_lower[, nm]} / \code{conformal_upper[, nm]} for a
-#' \code{zi_count} trait back-transform the magnitude latent (log1p-z of the
-#' count \emph{given it is non-zero}) plus/minus the conformal half-width
-#' that was calibrated on that same magnitude column
-#' (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
-#' zi_count on \code{latent_cols[2]}, never on the decoded product).
+#' \strong{Intervals of \code{zi_count} traits are for the count when it is not zero.}
+#' \code{interval_lower[, nm]} and \code{interval_upper[, nm]} are the predicted size of the
+#' count plus or minus 1.96 standard errors, on the scale of the model and then
+#' back-transformed. With the older conformal intervals, the conformal score of the
+#' size takes the place of 1.96 standard errors.
 #' They are \strong{not} an interval for the mean count. The value in
 #' \code{imputed} is 0 where zero is the more likely outcome
 #' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
@@ -122,7 +120,8 @@
 #'   Default \code{TRUE}; see the \code{se} return description below.
 #' @param n_imputations integer. Number of stochastic prediction-diagnostic
 #'   draws (default \code{1L}). With multiple draws, independent Gaussian
-#'   perturbations are added per latent cell using the selected baseline SD;
+#'   perturbations are added per latent cell using the selected baseline SD
+#'   (for a numeric trait that the default network helps to fill, the error at held-out values);
 #'   cells with zero selected baseline SD receive no perturbation. GNN dropout
 #'   also varies across runs when the GNN is enabled. These are not joint
 #'   phylogenetic BM posterior draws or validated analysis-aware imputations.
@@ -131,7 +130,8 @@
 #'   of the one saved in the fit. Used internally by [multi_impute_trees()]
 #'   to reuse a trained GNN across posterior trees. Species and latent
 #'   columns are matched by name when the matrices have names (each matrix by
-#'   its own), else by position. It must come from the same table. Most users can ignore this. Default `NULL` (use the fit's own baseline).
+#'   its own), else by position. It must come from the same table. With it, intervals are conformal (one width per trait), or absent if the fit has no
+#'   conformal scores. Most users can ignore this. Default `NULL` (use the fit's own baseline).
 #' @param pool_method character. One of \code{"median"} (default),
 #'   \code{"mean"}, or \code{"mode"}. Controls pooling when
 #'   \code{n_imputations > 1}; see "Pooling decoded draws" below.
@@ -198,7 +198,7 @@
 #'       \code{input_row_order} from the
 #'       \code{pigauto_data} object, which gives the input row of each
 #'       prediction. Observed values are not
-#'       retained in this component. Counts are integers; a count column with a
+#'       retained in this component (except with \code{match_observed = "pmm"}, for the matched traits). Counts are integers; a count column with a
 #'       prediction above \code{.Machine$integer.max} is stored as double.
 #'       Use \code{impute()} and its
 #'       \code{$completed} component for a data.frame that preserves observed
@@ -263,6 +263,8 @@
 #'       \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 #'       downstream inference.}
 #'     \item{trait_map}{Trait map from the fitted model.}
+#'     \item{imputed_mask}{Only in the \code{prediction} of an \code{\link{impute}} result: \code{TRUE} for a value that was
+#'       missing, with the rows of \code{imputed}. The plots use it.}
 #'     \item{species_names}{Character vector.}
 #'     \item{trait_names}{Character vector.}
 #'     \item{n_imputations}{Integer, number of imputations performed.}
@@ -273,6 +275,8 @@
 #'     \item{few_training}{Names of traits with fewer than two values left for
 #'       training, which are not scored.}
 #'     \item{calibrated_gates}{The gate weights used for this prediction.}
+#'     \item{multi_obs, obs_species, obs_to_species}{Whether there are several rows per
+#'       species, and the species of each row.}
 #'   }
 #' @section Pooling decoded draws:
 #' These rules apply to \code{n_imputations > 1}, on the decoded scale.
@@ -412,7 +416,7 @@
 #' rownames(traits) <- tree$tip.label
 #' data <- preprocess_traits(traits, tree)
 #' splits <- make_missing_splits(data$X_scaled, trait_map = data$trait_map)
-#' fit <- fit_pigauto(data, tree, splits = splits, epochs = 5L,
+#' fit <- fit_pigauto(data, tree, splits = splits,
 #'                    verbose = FALSE)
 #' pred <- predict(fit, return_se = TRUE)
 #' pred$imputed

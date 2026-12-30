@@ -43,7 +43,7 @@ traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                      c("Mass", "Wing.Length"), drop = FALSE]
 rownames(traits) <- tree$tip.label
 traits$Mass[seq_len(3L)] <- NA_real_
-fit <- impute(traits, tree, epochs = 5L, verbose = FALSE)$fit
+fit <- impute(traits, tree, verbose = FALSE)$fit
 path <- tempfile(fileext = ".pigauto")
 suppressMessages(save_pigauto(fit, path))
 fit2 <- load_pigauto(path)

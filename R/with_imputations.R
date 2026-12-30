@@ -67,7 +67,8 @@
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] from its joint model (the default) or with `draws_method = "posterior"` (and
-#'   `param_uncertainty = "full"`, the default, or `"both"`). Legacy
+#'   `param_uncertainty = "full"`, the default, or `"both"`), or the object that
+#'   [multi_impute_trees()] returns with its default draws. Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.

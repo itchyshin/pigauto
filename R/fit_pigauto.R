@@ -85,9 +85,10 @@
 #'   (default) it is computed internally via
 #'   \code{fit_baseline(data, tree, splits = NULL, ...)}. It is never used for
 #'   training.
-#' @param hidden_dim integer. Hidden layer width (default \code{64}).
-#' @param k_eigen integer or \code{"auto"}. Number of spectral node
-#'   features. The default \code{"auto"} scales with tree size; an integer
+#' @param hidden_dim integer. Hidden layer width (default \code{64}). With graph
+#'   layers it must be a multiple of \code{n_heads}.
+#' @param k_eigen integer or \code{"auto"}. Only for \code{network = "legacy"}:
+#'   number of spectral node features. The default \code{"auto"} scales with tree size; an integer
 #'   specifies the dimension directly.
 #' @param dropout numeric. Dropout rate. The default \code{NULL} uses 0.1, or
 #'   0.3 for \code{network = "columns"} with several rows per species.
@@ -104,28 +105,32 @@
 #'   simulated data, a layer made the error slightly larger. With 1000 species
 #'   one layer made it 2 to 7% smaller and took 9 times as long, so
 #'   \code{n_gnn_layers = 1} may be worth trying on large trees.
-#'   In the legacy network each layer has its own learnable alpha gate, layer
-#'   normalisation, and ResNet-style skip connection.
+#'   In the legacy network each layer is a transformer block, or with
+#'   \code{use_transformer_blocks = FALSE} an attention layer with its own alpha gate.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
 #'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
 #'   With \code{gnn = TRUE} it must be above 0 and at most 1. With
 #'   \code{network = "legacy"} it must also be above the values at which
-#'   the gates start: 0.10 for binary, categorical and ordered traits, 0.135
-#'   for all others.
-#' @param use_attention logical. Use attention in the GNN layers (default
-#'   \code{TRUE}).
-#' @param use_transformer_blocks logical. Replace the legacy attention
+#'   the gates start: 0.10 for binary, categorical and ordered traits and for the
+#'   zero or not column of zero-inflated counts, 0.135 for all others. No effect with \code{gnn = FALSE}.
+#' @param use_attention logical. Only for \code{network = "legacy"} with
+#'   \code{use_transformer_blocks = FALSE}: use attention in the graph layers
+#'   (default \code{TRUE}).
+#' @param use_transformer_blocks logical. Only for \code{network = "legacy"}. Replace the legacy attention
 #'   stack with pre-norm transformer-encoder blocks (multi-head attention, a
 #'   feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
 #'   to use single-head attention with a learnable alpha gate per layer.
-#' @param n_heads integer. Number of attention heads when
-#'   \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
+#' @param n_heads integer. Number of attention heads in each graph layer
+#'   (default \code{4}). No effect without a graph layer, which is the default with
+#'   one row per species (see \code{n_gnn_layers}). In the legacy network it needs
+#'   \code{use_transformer_blocks = TRUE}. Each head
 #'   learns its own bandwidth for a Gaussian phylogenetic-distance bias
 #'   added to the attention scores. Distances are relative to the median
 #'   distance, so the unit of the branch lengths does not matter.
 #' @param ffn_mult integer. Feed-forward width multiplier inside each
-#'   transformer block (default \code{4}, giving \code{hidden_dim * 4}).
-#' @param use_trait_attention logical. Opt-in within-row cross-trait
+#'   graph layer (default \code{4}, giving \code{hidden_dim * 4}). It has an effect
+#'   in the same cases as \code{n_heads}.
+#' @param use_trait_attention logical. Only for \code{network = "legacy"}. Opt-in within-row cross-trait
 #'   self-attention. When \code{TRUE} (default \code{FALSE}),
 #'   the model builds per-trait tokens from each row's latent values
 #'   (linear projection + learnable positional embedding), applies one
@@ -135,41 +140,42 @@
 #'   sets with within-row functional coupling not represented by the selected
 #'   baseline. Assess this opt-in architecture with held-out evaluation on the
 #'   intended data. Default \code{FALSE} omits this cross-trait block.
-#' @param n_trait_heads integer. Number of attention heads in the within-row
+#' @param n_trait_heads integer. Only for \code{network = "legacy"}. Number of attention heads in the within-row
 #'   self-attention block when \code{use_trait_attention = TRUE}. Default
 #'   \code{2}. Ignored when \code{use_trait_attention = FALSE}.
-#' @param trait_embed_dim integer. Embedding dim per trait token in the
+#' @param trait_embed_dim integer. Only for \code{network = "legacy"}. Embedding dim per trait token in the
 #'   within-row self-attention block. Default \code{32}. Ignored when
 #'   \code{use_trait_attention = FALSE}.
 #' @param corruption_rate numeric. Final corruption fraction if
 #'   \code{corruption_ramp > 0}; otherwise the fixed corruption rate per
 #'   epoch (default \code{0.55}).
-#' @param corruption_start numeric. Initial corruption fraction for the
+#' @param corruption_start numeric. Only for \code{network = "legacy"}. Initial corruption fraction for the
 #'   curriculum schedule (default \code{0.20}).  Ignored if
 #'   \code{corruption_ramp = 0}.
-#' @param corruption_ramp integer. Epochs over which corruption linearly
+#' @param corruption_ramp integer. Only for \code{network = "legacy"}. Epochs over which corruption linearly
 #'   ramps from \code{corruption_start} to \code{corruption_rate}
 #'   (default \code{500}).  Set to \code{0} for fixed corruption.
 #'   \code{network = "columns"} uses \code{corruption_rate} throughout, and in
 #'   half of the rows hides one trait only.
-#' @param refine_steps integer. Iterative refinement steps at inference
+#' @param refine_steps integer. Only for \code{network = "legacy"}. Iterative refinement steps at inference
 #'   (default \code{8}). Gate calibration and conformal scoring use the
 #'   same number of steps so the calibrated surface matches predict.
 #' @param lambda_shrink numeric. Weight on the shrinkage penalty
 #'   \code{||delta - baseline||^2} that keeps the GNN correction close
 #'   to the phylogenetic baseline (default \code{0.03}).
-#' @param lambda_gate numeric. Weight on the gate regularisation penalty
+#' @param lambda_gate numeric. Only for \code{network = "legacy"}. Weight on the gate regularisation penalty
 #'   that pushes learnable gates toward zero.  Prevents gates from staying
 #'   open when the GNN provides no useful correction (default \code{0.01}).
 #' @param warmup_epochs integer. Linear learning-rate warmup over the first
 #'   N epochs (default \code{200}).  After warmup, a cosine schedule decays
 #'   the LR to \code{1e-5}.
-#' @param edge_dropout numeric. Fraction of adjacency edges randomly zeroed
-#'   each training epoch for graph regularisation (default \code{0.1}).
-#'   Set to \code{0} to disable.
-#' @param eval_every integer. Evaluate on val every N epochs (default
-#'   \code{100}).
-#' @param patience integer. Early-stopping patience in eval cycles (default
+#' @param edge_dropout numeric. Only for \code{network = "legacy"} with
+#'   \code{use_transformer_blocks = FALSE}: fraction of the links between species
+#'   set to zero in each training epoch (default \code{0.1}; \code{0} for none).
+#'   With transformer blocks it removes no links and only changes the random numbers.
+#' @param eval_every integer. Record the training losses every N epochs (default
+#'   \code{100}). The legacy network also checks the validation cells then.
+#' @param patience integer. Only for \code{network = "legacy"}. Early-stopping patience in eval cycles (default
 #'   \code{10}).
 #' @param clip_norm numeric. Gradient clip norm (default \code{1.0}).
 #' @param conformal_method character. How the conformal residual score is
@@ -185,9 +191,11 @@
 #'   \code{"mondrian"} is single-observation only because its locality is
 #'   species-level. If either stratum is too small, that trait uses the global
 #'   \code{"split"} score instead.
+#'   \strong{Deprecated} where each gap can have its own interval (see
+#'   \code{interval_method}): a value other than \code{"split"} then gives a warning.
 #' @param conformal_bootstrap_B integer. Bootstrap resamples used when
 #'   \code{conformal_method = "bootstrap"}; default \code{500}.  Ignored
-#'   otherwise.
+#'   otherwise, and deprecated with it.
 #' @param conformal_split_val logical. Default \code{FALSE}: gate selection
 #'   and residual-score estimation share validation cells. When \code{TRUE},
 #'   each eligible latent column separates those tasks into calibration and
@@ -195,8 +203,10 @@
 #'   Columns without enough validation cells retain the
 #'   shared-data path. With either setting, use \code{cross_validate()} and
 #'   report held-out diagnostics for the intended data.
-#' @param gate_method character. How the per-trait calibrated gate is
-#'   chosen.  \code{"single_split"} runs
+#'   \code{TRUE} is \strong{deprecated} where each gap can have its own interval (see
+#'   \code{interval_method}), and then gives a warning.
+#' @param gate_method character. How the per-trait calibrated gate (the weight of the
+#'   network) is chosen. No effect with \code{gnn = FALSE}.  \code{"single_split"} runs
 #'   the grid search on a single random half-A / half-B split of the val
 #'   rows; \code{"median_splits"} repeats the whole procedure for
 #'   \code{gate_splits_B} random splits and takes the median
@@ -239,14 +249,12 @@
 #'   counts by its column with the highest lambda. The gate needs validation
 #'   cells: without them (in \code{splits$val_idx}) it is not used, with a warning. Requires
 #'   \pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.
-#' @param discrete_lambda character, \code{"estimate"} (default) or
-#'   \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
-#'   liabilities in threshold-joint fits and for each categorical one-vs-rest
-#'   fit. Exact joint predictions share \code{lambda_block}; categorical
-#'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
-#'   \code{\link{fit_baseline}} for details. Stored in the fitted model configuration.
-#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
-#'   the older model, which is deprecated (see \code{trait_model}).
+#' @param discrete_lambda character. Older model only (\strong{deprecated}). With
+#'   \code{"estimate"} (default) yes/no traits, classes and zero-heavy counts get their own
+#'   lambda; \code{"fixed_1"} keeps it at 1. The joint model always estimates a lambda for
+#'   each trait. With a yes/no, class (ordered or not) or zero-inflated count trait,
+#'   \code{"fixed_1"} selects the older model (see \code{trait_model}). See
+#'   \code{\link{fit_baseline}} for details.
 #' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
 #'   with Pagel's \eqn{\lambda} below this value are routed to the mean
 #'   corner when the safety floor is enabled, or to the Brownian baseline
@@ -319,8 +327,9 @@
 #'   traits without a valid standard error, for traits whose calibrated prediction is
 #'   not the baseline alone, and on request. For traits that the default network helps to
 #'   fill, see \strong{Intervals with the neural network} below.
-#'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
-#'   a message. \code{$interval_method} of the prediction
+#'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too.
+#'   Where each gap can have its own interval, these choices and \code{interval_method = "conformal"} are
+#'   \strong{deprecated}, give a warning, and will be removed in the next version. \code{$interval_method} of the prediction
 #'   says which rule each trait got, and \code{print()} shows it. With one row per
 #'   species a measured value has a standard error of 0, so its interval has no
 #'   width. With several rows per species the interval of a measured value is
@@ -418,15 +427,18 @@
 #'   no network and no internal baseline sees any test cell.
 #'   \code{refine_steps}, \code{patience}, \code{use_attention},
 #'   \code{use_transformer_blocks}, \code{use_trait_attention},
-#'   \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
-#'   \code{lambda_gate} have no effect on it.
+#'   \code{n_trait_heads}, \code{trait_embed_dim}, \code{edge_dropout},
+#'   \code{corruption_start}, \code{corruption_ramp}, \code{lambda_gate} and
+#'   \code{k_eigen} have no effect on it.
 #'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 #'   training inputs contain the target value through the baseline mean.
-#'   With \code{gnn = TRUE} and \code{trait_model = "auto"}, \code{"legacy"} starts from
-#'   the older model, which is deprecated (see \code{trait_model}).
+#'   It is \strong{deprecated}: pigauto warns when you choose it with \code{gnn = TRUE}, and it
+#'   will be removed in the next version. With \code{trait_model = "auto"} it also starts from
+#'   the older model (see \code{trait_model}).
 #' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
 #'   baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
 #'   here, so give the values that a supplied \code{baseline} was fitted with.
+#'   \code{em_iterations}, \code{em_tol} and \code{em_offdiag} are for the older model only.
 #'   \code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
 #'   several rows per species, selects the older model, which is deprecated
 #'   (see \code{trait_model}).
@@ -484,6 +496,12 @@
 #'   errors of each trait. With \code{gnn = TRUE} the two elements hold the loss
 #'   used in training instead, averaged over traits: the mean squared error of
 #'   numeric traits and the log loss of binary and categorical traits.
+#'
+#'   Other elements are \code{r_cal_gnn}, \code{r_cal_bm} and \code{r_cal_mean} (the weights of the
+#'   network, the baseline and the trait mean), \code{calibrated_gates}, \code{baseline} (fitted
+#'   without the held-out cells), \code{baseline_full} (fitted to all measured values),
+#'   \code{conformal_scores}, \code{interval_method}, \code{history} (the training losses),
+#'   \code{splits}, \code{trait_map} and \code{model_config} (the settings).
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -494,7 +512,7 @@
 #' data <- preprocess_traits(traits, tree)
 #' splits <- make_missing_splits(data$X_scaled, trait_map = data$trait_map,
 #'                               seed = 1)
-#' fit <- fit_pigauto(data, tree, splits = splits, epochs = 5L,
+#' fit <- fit_pigauto(data, tree, splits = splits,
 #'                    verbose = FALSE, seed = 1)
 #' }
 #' @export
@@ -591,6 +609,25 @@ fit_pigauto <- function(
   if (isTRUE(gnn) && identical(network, "legacy") && identical(.pigauto_shift_opt("model"), "two_part")) {
     .warn_deprecated_once("network_legacy", "network = \"legacy\" is deprecated and will be removed in the next version. ",
                           "Leave it out to use the present network.")
+  }
+  if (isTRUE(gnn) && identical(network, "columns")) {
+    # (`k_eigen` is left out: impute() turns "auto" into a number)
+    own <- c("use_attention", "use_transformer_blocks", "use_trait_attention", "n_trait_heads",
+             "trait_embed_dim", "corruption_start", "corruption_ramp", "refine_steps",
+             "lambda_gate", "edge_dropout", "patience")
+    here <- environment()
+    idle <- Filter(function(a) !isTRUE(all.equal(get(a, envir = here), eval(formals(fit_pigauto)[[a]]))), own)
+    if (length(idle)) {
+      .warn_deprecated_once("network_settings", paste0("`", idle, "`", collapse = ", "),
+        if (length(idle) > 1L) " have" else " has",
+        " no effect: only the older network (network = \"legacy\") uses ",
+        if (length(idle) > 1L) "these settings" else "this setting",
+        ", and it is deprecated. Leave ", if (length(idle) > 1L) "them" else "it", " out.")
+    }
+  }
+  if (!isTRUE(em_iterations > 0) && (isTRUE(em_offdiag) || !isTRUE(all.equal(em_tol, 1e-3)))) {
+    .warn_deprecated_once("em_settings", "`em_tol` and `em_offdiag` have no effect without `em_iterations`, ",
+                          "which selects the older model and is deprecated. Leave them out.")
   }
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)

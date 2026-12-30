@@ -228,7 +228,7 @@ traits tell us a good deal about mass. (The "typical error" on the page about
 [checking predictions](check-accuracy.html) gives large misses more weight, so do not
 compare it with these numbers.)
 
-```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. Most intervals are much wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
+```{r mass-figure, echo = FALSE, fig.width = 6, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. Most intervals are much wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
 library(ggplot2)
 scores$label <- gsub("_", " ", scores$species)
 scores$label <- factor(scores$label, levels = scores$label[order(scores$hidden_g)])
@@ -250,7 +250,7 @@ ggplot(scores, aes(y = label)) +
                                             scientific = FALSE)) +
   labs(x = "Body mass (g, log scale)", y = NULL) +
   theme_minimal(base_size = 15) +
-  theme(legend.position = "top", axis.text.y = element_text(size = 11))
+  theme(legend.position = "top", legend.direction = "vertical", axis.text.y = element_text(size = 12))
 ```
 
 <details>

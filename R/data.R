@@ -188,3 +188,32 @@
 #'   generation script.
 #' @seealso \code{\link{tree300}}, \code{\link{impute}}
 "ctmax_sim"
+
+#' Simulated growth rate with four covariates, a peak and an interaction
+#'
+#' A made-up table for trying the neural network of pigauto. Each of 300 species has one growth rate and four
+#' covariates. Growth peaks near 26 degrees C, but only where it rains enough (an interaction), and nitrogen helps up to a point.
+#' Elevation does nothing. Only 30% of what the covariates leave unexplained follows the tree. The default of
+#' \code{\link{impute}} fits straight lines, so it predicts hidden growth rates poorly here, and \code{gnn = TRUE}
+#' predicts them better.
+#'
+#' No value is missing: hide some growth rates yourself, fill them, and compare. The article
+#' "The neural network: should you turn it on?" does this. The data were designed to show a case where the network
+#' helps, so they are no evidence that it helps with real data.
+#'
+#' @format A data frame with 300 rows and 6 variables:
+#' \describe{
+#'   \item{species}{Character. Species name matching \code{\link{tree300}} tips. The names are those of birds, but all
+#'     values are invented.}
+#'   \item{growth}{Numeric. Growth rate (arbitrary units, above 0).}
+#'   \item{temperature}{Numeric. Temperature (degrees C), 8 to 40.}
+#'   \item{rainfall}{Numeric. Rainfall (mm per year), 200 to 2,500.}
+#'   \item{nitrogen}{Numeric. Nitrogen in the soil (percent), 0.05 to 1.}
+#'   \item{elevation}{Numeric. Elevation (m), 0 to 3,000. It has no effect.}
+#' }
+#' @source Simulated. See \code{data-raw/make_growth_sim.R} for the script.
+#' @seealso \code{\link{tree300}}, \code{\link{impute}}
+#' @examples
+#' data(growth_sim)
+#' plot(growth ~ temperature, data = growth_sim)
+"growth_sim"

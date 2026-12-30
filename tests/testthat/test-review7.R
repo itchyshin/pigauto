@@ -102,8 +102,10 @@ test_that("the plot of a count without conformal limits shows the spread of its 
   p <- fill7(d, tr, trait_types = c(z = "zi_count"), interval_method = "conformal")$prediction
   expect_null(p$conformal_lower)
   u <- plot_uncertainty(p, trait_name = "z")$data; tm <- p$trait_map$z
+  # (one gap; a measured value has no interval)
+  u <- u[!is.na(u$lower), ]; expect_equal(nrow(u), 1L); gap <- which(p$imputed_mask[, "z"])
   expect_true(all(u$lower >= 1)); expect_true(all(u$lower <= u$pred & u$pred <= u$upper))
-  hi <- expm1((p$imputed_latent[, tm$latent_cols[2]] + 1.96 * p$se_latent[, tm$latent_cols[2]]) * tm$sd + tm$mean)
+  hi <- expm1((p$imputed_latent[gap, tm$latent_cols[2]] + 1.96 * p$se_latent[gap, tm$latent_cols[2]]) * tm$sd + tm$mean)
   expect_equal(max(u$upper), max(hi), tolerance = 1e-8)
 })
 

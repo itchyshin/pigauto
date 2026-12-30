@@ -332,6 +332,8 @@ the pooled interval includes that movement.
 
 ![Slope of log wing length on log body mass. Each of 20 completed data sets is an open circle on its own row, and the slopes range from 0.345 to 0.367. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.336 to 0.379. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
 
+*Each open circle is the slope in one data set. The filled circle is the pooled slope, and its bar is the 95% interval.*
+
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
 <details>

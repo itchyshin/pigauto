@@ -12,7 +12,8 @@
 #'   \item{continuous}{RMSE, Pearson r, and MAE on the z-scored latent scale}
 #'   \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}
 #'   \item{binary}{Accuracy, Brier score}
-#'   \item{categorical}{Accuracy (overall)}
+#'   \item{categorical}{Accuracy over all test values (\code{accuracy}), and for each class
+#'     among the values that belong to it (\code{accuracy_<class>})}
 #'   \item{ordinal}{RMSE on the z-scored latent scale, Spearman rho}
 #'   \item{proportion}{RMSE and MAE on the transformed latent scale, Pearson r}
 #'   \item{zi_count}{RMSE, MAE, and Pearson r on the original count scale,
@@ -657,7 +658,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' vector of seeds for replicated runs. Returns a tidy data.frame
 #' suitable for plotting or downstream analysis. Both methods use the joint
 #' model, or the older model of version 0.13.0 with `trait_model = "older"` or
-#' `network = "legacy"`. Settings
+#' `network = "legacy"` (both deprecated). Settings
 #' in `...` that [fit_baseline()] has too, such as `trait_model` and
 #' `lambda_mode`, change both fits.
 #'
@@ -815,7 +816,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #' rownames(traits) <- tree$tip.label
 #' pd <- preprocess_traits(traits, tree)
 #' splits <- make_missing_splits(pd$X_scaled, trait_map = pd$trait_map)
-#' fit <- fit_pigauto(pd, tree, splits = splits, epochs = 5L,
+#' fit <- fit_pigauto(pd, tree, splits = splits,
 #'                    verbose = FALSE)
 #' # This small test set illustrates the output; it is too small for a
 #' # stable performance conclusion. Use a held-out design sized for your

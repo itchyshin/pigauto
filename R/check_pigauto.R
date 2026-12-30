@@ -22,7 +22,9 @@
 #' @param covariates Optional environmental covariates passed to
 #'   [preprocess_traits()]. Non-finite values are an error. With one row per
 #'   species, put the species names in the row names: a species in `traits` without
-#'   a row of its name is an error, and rows of other species are ignored. A table
+#'   a row of its name is an error, and rows of other species are ignored. A species of the
+#'   tree needs a row too, also if it is not in `traits`; otherwise cut the tree first with
+#'   [ape::keep.tip()]. A table
 #'   without names, or with plain row numbers, is paired by position and needs one
 #'   row for each row of `traits`.
 #' @param gnn Whether the planned imputation will use the graph neural network.

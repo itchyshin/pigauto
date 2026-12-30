@@ -119,11 +119,11 @@ test_that("scatter plots pair finite truth by position and filter trait types", 
 test_that("interval plots sort bounds and observed points together", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
-  ribbon <- overlay <- NULL
+  bars <- overlay <- NULL
   testthat::local_mocked_bindings(
-    polygon = function(x, y, ...) {
-      ribbon <<- list(x = x, y = y)
-      graphics::polygon(x, y, ...)
+    segments = function(x0, y0, x1, y1, ...) {
+      bars <<- list(x = x0, low = y0, high = y1)
+      graphics::segments(x0, y0, x1, y1, ...)
     },
     points = function(x, y, ...) {
       overlay <<- list(x = x, y = y)
@@ -131,8 +131,7 @@ test_that("interval plots sort bounds and observed points together", {
     }, .package = "pigauto")
   pred <- .pc_pred()
   plot(pred, type = "intervals", data = data.frame(mass = c(9, 7, NA)))
-  expect_equal(ribbon, list(x = c(1L, 2L, 3L, 3L, 2L, 1L),
-                           y = c(0, 1, 2, 4, 3, 2)))
+  expect_equal(bars, list(x = 1:3, low = 0:2, high = 2:4), ignore_attr = TRUE)
   expect_equal(overlay, list(x = c(1L, 3L), y = c(7, 9)))
   expect_error(plot(pred, type = "intervals", trait = "bin"), "No traits with interval")
   pred$trait_map <- NULL
@@ -259,4 +258,43 @@ test_that("missingness plots print counts, not rounded fractions", {
   expect_equal(shown, c(1, 2))
   plot_missingness(x, "co_missing")
   expect_equal(shown, c(1, 1, 1, 2))
+})
+
+test_that("plots of a prediction that knows its gaps show measured values as measured", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  pred <- .pc_pred()
+  pred$trait_map <- pred$trait_map[1]
+  pred$trait_names <- "mass"
+  pred$imputed <- data.frame(mass = c(3, 1, 2, 5))
+  pred$conformal_lower <- matrix(c(2, 0, 1, 4), dimnames = list(NULL, "mass"))
+  pred$conformal_upper <- matrix(c(4, 2, 3, 6), dimnames = list(NULL, "mass"))
+  pred$imputed_mask <- matrix(c(TRUE, TRUE, TRUE, FALSE), dimnames = list(NULL, "mass"))
+  drawn <- list()
+  testthat::local_mocked_bindings(
+    points = function(x, y, ...) drawn$points <<- cbind(x, y),
+    segments = function(x0, y0, x1, y1, ...) drawn$bars <<- cbind(y0, y1),
+    legend = function(..., legend) drawn$key <<- legend, .package = "pigauto")
+  truth <- data.frame(mass = c(2.5, 1, 2.2, 9))
+  suppressWarnings(plot(pred, type = "scatter", data = truth))
+  expect_equal(unname(drawn$points), cbind(c(2.5, 1, 2.2), c(3, 1, 2)))
+  expect_equal(nrow(drawn$bars), 3L)
+  expect_match(drawn$key, "3 filled values", fixed = TRUE)
+  plot(pred, type = "intervals")
+  expect_equal(nrow(drawn$bars), 3L)
+  shown <- plot_uncertainty(pred, trait_name = "mass")$data
+  expect_equal(sum(is.na(shown$lower)), 1L)
+})
+
+test_that("the user's graphics arguments replace those of the plots", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  pred <- .pc_pred()
+  pred$conformal_lower[] <- c(2, .5, 1)
+  truth <- data.frame(mass = c(2.5, 1, 2.2))
+  expect_no_error(suppressWarnings(plot(pred, type = "scatter", data = truth, log = "xy", ylim = c(.1, 9))))
+  expect_no_error(plot(pred, type = "intervals", log = "y", las = 2))
+  bench <- structure(list(summary = data.frame(scenario = "BM", trait = "t1", type = "continuous",
+    method = c("baseline", "pigauto"), metric = "rmse", mean = c(1, .8))), class = "pigauto_benchmark")
+  expect_no_error(plot(bench, ylim = c(0, 3)))
 })

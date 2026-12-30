@@ -23,8 +23,8 @@
 #'   \code{NULL}. Its cells are hidden before the fit.
 #' @param model character. Evolutionary model: \code{"BM"} (default) or
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
-#'   accepted, but the baseline is still fitted with BM and a message says
-#'   so. Any other value is an error.
+#'   deprecated: it also fits Brownian motion, and gives a warning once in a
+#'   session. Any other value is an error.
 #' @param graph optional list returned by \code{\link{build_phylo_graph}}.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation
@@ -104,7 +104,8 @@
 #'   (default) disables forcing; \code{predict_method} governs normally.
 #'   A \code{"per_column"} entry selects the older model, which is deprecated
 #'   (see \code{trait_model}).
-#' @param seed optional integer. Seeds the deterministic half-A (route
+#' @param seed optional integer. Older model only (deprecated); the joint model draws no
+#'   random numbers here. Seeds the deterministic half-A (route
 #'   choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
 #'   gate calibration and conformal scoring) split of each trait's
 #'   validation cells under \code{predict_method = "auto"} with real
@@ -143,6 +144,9 @@
 #'   \describe{
 #'     \item{mu}{Numeric matrix (n_species x p_latent), baseline means in
 #'       latent scale.}
+#'     \item{row_shift, row_se}{With several rows per species, matrices with one line for
+#'       each row of the data. The mean of a row is \code{mu} of its species plus
+#'       \code{row_shift}, and \code{row_se} is its standard error. \code{NULL} otherwise.}
 #'     \item{se}{Numeric matrix (n_species x p_latent) with route-specific
 #'       uncertainty values. Brownian-motion conditional-MVN routes return
 #'       conditional standard deviations; the zero-inflated-count constant
@@ -200,7 +204,8 @@
 #'     \item{predict_method_by_trait}{Named character vector (names =
 #'       trait names), one entry per \code{trait_map} entry, giving the
 #'       route (\code{"exact"} or \code{"per_column"}) actually used for
-#'       that trait's cells. Under a concrete \code{predict_method}, every
+#'       that trait's cells. In the joint model (the default) every entry is
+#'       \code{"exact"}. In the older model, under a concrete \code{predict_method}, every
 #'       entry equals \code{predict_method_used}. Under \code{"auto"} (or a
 #'       forced \code{predict_route}), the per-trait validation choice (see
 #'       \code{predict_method}'s \code{"auto"} entry above).}
@@ -250,6 +255,19 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       !model %in% c("BM", "OU")) {
     stop("'model' must be \"BM\" or \"OU\" (OU currently falls back to BM).",
          call. = FALSE)
+  }
+  if (model == "OU") {
+    .warn_deprecated_once("model_ou", "model = \"OU\" is deprecated: it fits Brownian motion, as \"BM\" does, ",
+                          "because pigauto has no OU model. Leave `model` out.")
+  }
+  if (inherits(data, "pigauto_data") && !is.null(names(predict_route))) {
+    # A name that is no trait is dropped here, so that it does not select the older model.
+    known <- names(predict_route) %in% vapply(data$trait_map, function(tm) tm$name, character(1))
+    if (!all(known)) {
+      warning("'predict_route' has name(s) that match no trait in this dataset (ignored): ",
+              paste(names(predict_route)[!known], collapse = ", "), call. = FALSE)
+      predict_route <- if (any(known)) predict_route[known]
+    }
   }
   .check_splits(splits, cells = if (inherits(data, "pigauto_data")) length(data$X_scaled) else Inf)
   if (inherits(data, "pigauto_data")) for (part in c("val_idx", "test_idx")) {
