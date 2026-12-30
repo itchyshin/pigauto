@@ -23,8 +23,8 @@
 #'   \code{NULL}. Its cells are hidden before the fit.
 #' @param model character. Evolutionary model: \code{"BM"} (default) or
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
-#'   accepted, but the baseline is still fitted with BM and a message says
-#'   so. Any other value is an error.
+#'   deprecated: it also fits Brownian motion, and gives a warning once in a
+#'   session. Any other value is an error.
 #' @param graph optional list returned by \code{\link{build_phylo_graph}}.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation

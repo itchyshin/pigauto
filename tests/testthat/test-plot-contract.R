@@ -277,11 +277,24 @@ test_that("plots of a prediction that knows its gaps show measured values as mea
     legend = function(..., legend) drawn$key <<- legend, .package = "pigauto")
   truth <- data.frame(mass = c(2.5, 1, 2.2, 9))
   suppressWarnings(plot(pred, type = "scatter", data = truth))
-  expect_equal(unname(drawn$points[4, ]), c(9, 9))
-  expect_equal(sum(stats::complete.cases(drawn$bars)), 3L)
+  expect_equal(unname(drawn$points), cbind(c(2.5, 1, 2.2), c(3, 1, 2)))
+  expect_equal(nrow(drawn$bars), 3L)
   expect_match(drawn$key, "3 filled values", fixed = TRUE)
   plot(pred, type = "intervals")
   expect_equal(nrow(drawn$bars), 3L)
   shown <- plot_uncertainty(pred, trait_name = "mass")$data
   expect_equal(sum(is.na(shown$lower)), 1L)
+})
+
+test_that("the user's graphics arguments replace those of the plots", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  pred <- .pc_pred()
+  pred$conformal_lower[] <- c(2, .5, 1)
+  truth <- data.frame(mass = c(2.5, 1, 2.2))
+  expect_no_error(suppressWarnings(plot(pred, type = "scatter", data = truth, log = "xy", ylim = c(.1, 9))))
+  expect_no_error(plot(pred, type = "intervals", log = "y", las = 2))
+  bench <- structure(list(summary = data.frame(scenario = "BM", trait = "t1", type = "continuous",
+    method = c("baseline", "pigauto"), metric = "rmse", mean = c(1, .8))), class = "pigauto_benchmark")
+  expect_no_error(plot(bench, ylim = c(0, 3)))
 })

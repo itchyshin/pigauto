@@ -9,9 +9,9 @@
 - `plot(result)` says why it is empty when no neural network was trained, or when the network improved no trait.
 - `plot_history_gg()` (deprecated) stops with a message for the default network, which records no validation loss, in place
   of an empty plot. `plot(fit, type = "history")` shows the training loss.
-- With `gnn = TRUE`, the plots drew the network's own guess, and an interval, also for measured values. They now treat a
-  measured value as measured. The correlation in the scatter plot is that of the filled values alone.
-- Keys no longer cover bars or lines, the colours of classes can be told apart with red-green colour blindness, and
+- With `gnn = TRUE`, the plots drew the network's own guess, and an interval, also for measured values. For the result of `impute()`, the scatter plot
+  and its correlation now use the filled values alone, and the interval plots draw no interval at a measured value.
+- Keys no longer cover bars or lines, the colours of up to five classes can be told apart with red-green colour blindness, and
   comparison plots say whether lower or higher is better.
 
 ## A data set for trying the neural network
@@ -22,7 +22,7 @@
 ## Settings that do nothing now say so
 
 - With `gnn = TRUE`, settings that only the older network uses, such as `refine_steps` or `patience`, had no effect and no
-  message. They now give one warning in a session. So do `em_tol` and `em_offdiag` without `em_iterations`, and
+  message. They now give one warning in a session (except `k_eigen`). So do `em_tol` and `em_offdiag` of `impute()` without `em_iterations`, and
   `model = "OU"` of `fit_baseline()`, which has always fitted Brownian motion.
 - A name in `predict_route` that is no trait of the table is now ignored, as the help page says. It used to select the
   older model.

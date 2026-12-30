@@ -385,9 +385,9 @@ plot.pigauto_benchmark <- function(x, metric = "rmse", ...) {
     mat <- rbind(vals_bl, vals_pa)
     colnames(mat) <- traits
 
-    barplot(mat, beside = TRUE, col = c(col_bl, col_pa),
-            main = scen, ylab = paste(toupper(metric), better), ylim = ylim,
-            las = 2, cex.names = 0.8, ...)
+    .draw(barplot, list(height = mat, beside = TRUE, col = c(col_bl, col_pa),
+                        main = scen, ylab = paste(toupper(metric), better), ylim = ylim,
+                        las = 2, cex.names = 0.8), list(...))
 
     if (scen == scenarios[1]) {
       legend("topright", legend = c("Baseline", "pigauto"),

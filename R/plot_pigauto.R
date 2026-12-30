@@ -8,7 +8,7 @@
 #'
 #' Produces a ggplot2 validation loss training curve. With \code{gnn = TRUE},
 #' the default network (\code{network = "columns"}) records no validation
-#' loss, so for it this plot is empty. Use \code{plot(fit)} instead.
+#' loss, so for it this function stops with a message. Use \code{plot(fit)} instead.
 #'
 #' @param x object of class \code{"pigauto_fit"}.
 #' @param ... ignored.

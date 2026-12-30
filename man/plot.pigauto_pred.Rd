@@ -19,7 +19,8 @@
 
 \item{data}{Optional numeric matrix or data.frame of observed values
 in original scale. Trait columns are selected by name. Values are overlaid
-on scatter and interval plots. For probability plots, class labels are used
+on scatter and interval plots. For the prediction of an \code{\link{impute}} result, the scatter
+plot shows the filled gaps only, so \code{data} needs values for them. For probability plots, class labels are used
 to group predictions; rows with missing or unrecognized labels are omitted
 from these groups.
 

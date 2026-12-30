@@ -345,7 +345,8 @@ plot.pigauto_result <- function(x, ...) {
 #' @param x An object of class \code{"pigauto_pred"}.
 #' @param data Optional numeric matrix or data.frame of observed values
 #'   in original scale. Trait columns are selected by name. Values are overlaid
-#'   on scatter and interval plots. For probability plots, class labels are used
+#'   on scatter and interval plots. For the prediction of an \code{\link{impute}} result, the scatter
+#'   plot shows the filled gaps only, so \code{data} needs values for them. For probability plots, class labels are used
 #'   to group predictions; rows with missing or unrecognized labels are omitted
 #'   from these groups.
 #'
@@ -596,10 +597,14 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     }
 
     if (!is.null(obs_vals) && length(obs_vals) == length(pred_vals)) {
+      # A measured value is kept as it is, so it says nothing about the predictions.
+      measured <- .was_measured(x, nm)
+      if (any(is.finite(obs_vals[measured]))) pred_vals[measured] <- NA_real_
       ok <- is.finite(obs_vals) & is.finite(pred_vals)
       if (sum(ok) == 0L) {
         plot.new()
         mtext(nm, side = 3, line = 0.5, cex = 0.9)
+        if (length(measured)) text(0.5, 0.5, "`data` has no value for a filled gap.")
         next
       }
 
@@ -610,11 +615,6 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         lo <- x$conformal_lower[, nm]
         hi <- x$conformal_upper[, nm]
       }
-      # A measured value is kept as it is and has no interval.
-      measured <- .was_measured(x, nm)
-      pred_vals[measured] <- obs_vals[measured]
-      lo[measured] <- hi[measured] <- rep(NA_real_, length(measured))
-      ok <- is.finite(obs_vals) & is.finite(pred_vals)
       wide <- .wide_range(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), list(...))
       lim <- .padded(c(obs_vals[ok], pred_vals[ok]), wide)
       ylim <- .padded(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), wide)
@@ -626,10 +626,10 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
       line <- .y_title_line(ylim)
       par(mar = c(4, line + 1.5, 2.5, 1))
-      plot(obs_vals[ok], pred_vals[ok], type = "n",
-           xlim = lim, ylim = ylim, log = if (wide) "xy" else list(...)[["log"]] %||% "",
-           xlab = paste0("Observed", if (wide) " (log scale)"), ylab = "", main = nm,
-           las = 1, bty = "l", ...)
+      .draw(plot, list(x = obs_vals[ok], y = pred_vals[ok], type = "n",
+                       xlim = lim, ylim = ylim, log = if (wide) "xy" else "",
+                       xlab = paste0("Observed", if (wide) " (log scale)"), ylab = "", main = nm,
+                       las = 1, bty = "l"), list(...))
       graphics::title(ylab = paste0("Predicted", if (wide) " (log scale)"), line = line)
 
       # The conformal interval of each point
@@ -644,16 +644,15 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       # Correlation annotation
       # (of the filled values alone where the plot can tell: a measured value comes
       # back unchanged and would raise r)
-      own <- if (length(measured)) ok & !seq_along(ok) %in% measured else
-        if (has_int) ok & (hi > lo) %in% TRUE else ok
-      if (sum(own) <= 2L && !length(measured)) own <- ok
+      own <- if (has_int) ok & (hi > lo) %in% TRUE else ok
+      if (sum(own) <= 2L) own <- ok
       if (sum(own) > 2L) {
         # on the scale that is drawn
         scale_of <- if (wide) log else identity
         r_val <- cor_for_scoring(scale_of(obs_vals[own]), scale_of(pred_vals[own]))
         legend("bottomright", bty = "n", cex = 0.8, text.col = "#636363", inset = 0.01,
                legend = paste0("r = ", format(round(r_val, 2), nsmall = 2),
-                               if (sum(own) < sum(ok)) paste0(" (", sum(own), " filled values)")))
+                               if (length(measured) || sum(own) < sum(ok)) paste0(" (", sum(own), " filled values)")))
       }
     } else {
       # No observed data -- show predicted distribution as a ranked curve
@@ -676,6 +675,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 .wide_range <- function(v, dots) {
   v <- v[is.finite(v)]
   is.null(dots[["log"]]) && length(v) > 1L && all(v > 0) && max(v) > 50 * min(v)
+}
+
+# Call a base graphics function; an argument given by the user replaces ours.
+.draw <- function(fun, ours, users) {
+  do.call(fun, c(ours[!names(ours) %in% names(users)], users))
 }
 
 # Rows whose value of the trait was measured; none when the prediction does not say.
@@ -772,11 +776,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     line <- if (is.null(classes)) .y_title_line(ylim) else
       .y_title_line(ylim, classes)
     par(mar = c(4, line + 1.5, 2.5, 1))
-    plot(xi, pred_sorted, type = "n",
-         xlab = "Species (sorted by prediction)", ylab = "",
-         main = nm, ylim = ylim, log = if (wide) "y" else list(...)[["log"]] %||% "",
-         las = 1, bty = "l",
-         yaxt = if (is.null(classes)) "s" else "n", ...)
+    .draw(plot, list(x = xi, y = pred_sorted, type = "n",
+                     xlab = "Species (sorted by prediction)", ylab = "",
+                     main = nm, ylim = ylim, log = if (wide) "y" else "",
+                     las = 1, bty = "l",
+                     yaxt = if (is.null(classes)) "s" else "n"), list(...))
     if (!is.null(classes)) {
       axis(2, at = seq_along(classes), labels = classes, las = 1)
     }
