@@ -1514,48 +1514,22 @@ pigauto_refine_forward <- function(
           visible = visible)
   }
   ks <- sort(unique(stats::na.omit(c(fold))))
-  nets <- list()
-  history <- NULL
-  for (k in ks) {
-    inside <- !is.na(fold) & fold == k & !val
-    outside <- !is.na(fold) & fold != k
-    train <- outside & !val
-    seen <- bool(outside & measured)
-    model <- new_model()
-    opt <- torch::optim_adamw(model$parameters, lr = lr,
-                              weight_decay = weight_decay)
-    model$train()
-    for (epoch in seq_len(epochs)) {
-      hide <- .column_hide(n, ncol(fold), trait_map, corruption_rate) & train
-      if (!any(hide)) next
-      hide <- bool(hide)
-      rate <- cosine_lr(epoch, warmup_epochs, epochs, lr)
-      opt$param_groups[[1]]$lr <- rate
-      opt$zero_grad()
-      delta <- run(model, seen & !hide)
-      loss_rec <- compute_mixed_loss(delta, t_loss, hide, trait_map)
-      loss_shrink <- torch::torch_mean((delta - t_mu)[hide]$pow(2))
-      (loss_rec + lambda_shrink * loss_shrink)$backward()
-      if (all_grads_finite(model$parameters)) {
-        torch::nn_utils_clip_grad_norm_(model$parameters, max_norm = clip_norm)
-        opt$step()
-      }
-      if (epoch %% eval_every == 0L) {
-        history <- rbind(history, data.frame(
-          epoch = epoch, loss_rec = as.numeric(loss_rec$item()),
-          loss_shrink = as.numeric(loss_shrink$item()), lr = rate))
-        if (verbose) {
-          message(sprintf("network %d/%d | epoch %4d | rec %.4f | lr %.1e",
-                          match(k, ks), length(ks), epoch,
-                          as.numeric(loss_rec$item()), rate))
-        }
-      }
-    }
-    model$eval()
+  nets <- lapply(ks, function(k) new_model())
+  outside <- lapply(ks, function(k) !is.na(fold) & fold != k)
+  can_hide <- lapply(outside, function(x) x & !val)
+  seen_by <- lapply(outside, function(x) x & measured)
+  rates <- vapply(seq_len(epochs), cosine_lr, 0, warmup = warmup_epochs, total = epochs, lr_max = lr)
+  history <- .train_column_nets(
+    nets, t_X = t_X, t_loss = t_loss, t_mu = t_mu, t_covariates = t_covariates, can_hide = can_hide, seen = seen_by,
+    trait_map = trait_map, t_coords = t_coords, t_adj = t_adj, t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq, rates = rates,
+    weight_decay = weight_decay, corruption_rate = corruption_rate, lambda_shrink = lambda_shrink, clip_norm = clip_norm,
+    eval_every = eval_every, device = device, verbose = verbose)
+  for (k in seq_along(ks)) {
+    inside <- !is.na(fold) & fold == ks[k] & !val
+    nets[[k]]$eval()
     torch::with_no_grad({
-      delta_cv[inside] <- as.matrix(run(model, seen)$cpu())[inside]
+      delta_cv[inside] <- as.matrix(run(nets[[k]], bool(seen_by[[k]]))$cpu())[inside]
     })
-    nets[[length(nets) + 1L]] <- model
   }
   for (k in ks) {
     inside <- val & !is.na(fold) & fold == k
@@ -1576,12 +1550,6 @@ pigauto_refine_forward <- function(
         scored[inside] <- as.matrix(run(nets[[match(k, ks)]], seen)$cpu())[inside]
       })
     }
-  }
-  history <- if (is.null(history)) {
-    data.frame(epoch = integer(0), loss_rec = double(0),
-               loss_shrink = double(0), lr = double(0))
-  } else {
-    stats::aggregate(history[-1L], history["epoch"], mean)
   }
   list(nets = nets, delta = delta_cv, scored = scored, history = history)
 }
