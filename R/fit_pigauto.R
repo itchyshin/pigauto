@@ -1138,7 +1138,8 @@ fit_pigauto <- function(
       epochs = epochs, lr = lr, weight_decay = weight_decay,
       warmup_epochs = warmup_epochs, corruption_rate = corruption_rate,
       lambda_shrink = lambda_shrink, clip_norm = clip_norm,
-      eval_every = eval_every, device = device, verbose = verbose
+      eval_every = eval_every, device = device, verbose = verbose,
+      covariate_names = if (has_covariates) colnames(data$covariates)[covariate_order]
     )
     column_fit$delta[, column_order] <- column_fit$delta
     column_fit$scored[, column_order] <- column_fit$scored
@@ -1149,6 +1150,7 @@ fit_pigauto <- function(
     covariate_order = covariate_order,
     input_dim    = p,
     hidden_dim   = column_fit$hidden,
+    blocks       = column_fit$blocks,
     n_user_cov   = as.integer(n_user_cov),
     n_gnn_layers = as.integer(n_gnn_layers),
     n_heads      = as.integer(n_heads),
@@ -1808,6 +1810,7 @@ fit_pigauto <- function(
   model_config <- list(
     hidden_dim             = hidden_dim,
     net_hidden_dim         = if (columns) column_fit$hidden,
+    net_blocks             = if (columns) column_fit$blocks,
     net_reads              = if (columns) column_fit$reads,
     k_eigen                = k_eigen,
     n_gnn_layers           = n_gnn_layers,

@@ -1495,14 +1495,14 @@ pigauto_refine_forward <- function(
 #' @return List: `nets`, `delta` (n x p, NA outside `fold`), `scored` (n x p: at
 #'   each test cell the prediction of the network not trained on it, with all
 #'   held-out cells hidden, so that a hidden trait of the row cannot help) and `history`
-#'   (losses averaged over the networks), `reads` (which columns each network reads, or NULL) and `hidden` (width of `nets`).
+#'   (losses averaged over the networks), `reads` (which columns each network reads, or NULL) `hidden` (width of `nets`) and `blocks`.
 #' @noRd
 .fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
                              t_mu_held = t_mu, test = NULL,
                              measured, trait_map, t_coords, t_adj, t_obs_to_sp,
                              t_D_sq, t_covariates, epochs, lr, weight_decay,
                              warmup_epochs, corruption_rate, lambda_shrink,
-                             clip_norm, eval_every, device, verbose = FALSE) {
+                             clip_norm, eval_every, device, verbose = FALSE, covariate_names = NULL) {
   n <- nrow(fold)
   delta_cv <- matrix(NA_real_, n, ncol(fold))
   bool <- function(x) {
@@ -1522,7 +1522,7 @@ pigauto_refine_forward <- function(
   rates <- vapply(seq_len(epochs), cosine_lr, 0, warmup = warmup_epochs, total = epochs, lr_max = lr)
   # (with graph layers one network reads all columns, as before)
   own <- if (nets[[1L]]$n_gnn_layers == 0L) {
-    .own_networks(new_model, t_X, t_loss, t_mu, can_hide, seen_by, trait_map, t_covariates)
+    .own_networks(new_model, t_X, t_loss, t_mu, can_hide, seen_by, trait_map, t_covariates, empty = !measured, covariate_names = covariate_names)
   }
   small <- nets
   if (!is.null(own)) { small <- own$nets; can_hide <- own$can_hide; seen_small <- own$seen } else seen_small <- seen_by
@@ -1560,5 +1560,5 @@ pigauto_refine_forward <- function(
     }
   }
   list(nets = nets, delta = delta_cv, scored = scored, history = history, reads = own$table,
-       hidden = as.integer(nets[[1L]]$enc2$weight$size(1)))
+       hidden = as.integer(nets[[1L]]$enc1$weight$size(1)), blocks = nets[[1L]]$blocks)
 }

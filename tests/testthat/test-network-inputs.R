@@ -20,6 +20,30 @@ test_that("two columns that matter only together are found", {
   expect_false(all(.useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L, level_pairs = 0)[c(3, 5)]))
 })
 
+test_that("columns with few values, products with a class, zero-heavy counts and missingness itself are found", {
+  set.seed(6); n <- 300L; noise <- matrix(stats::rnorm(n * 3L), n); all_seen <- function(X) X < Inf
+  few <- sample(5L, n, TRUE); y <- as.numeric(scale((few - 3)^2)) + stats::rnorm(n, sd = .4)
+  expect_true(.useful_columns(cbind(y), cbind(few, noise), all_seen(cbind(few, noise)), 1:4, skip = integer())[1])
+  g <- sample(3L, n, TRUE); x <- stats::rnorm(n); y <- x * c(0, 1, -1)[g] + stats::rnorm(n, sd = .5)
+  X <- cbind(diag(3)[g, ], x, noise)
+  expect_true(all(.useful_columns(cbind(y), X, all_seen(X), c(1L, 1L, 1L, 2:5), skip = integer())[1:2]))
+  zero <- stats::runif(n) < .4; X <- cbind(!zero, ifelse(zero, 0, stats::rnorm(n)), noise); seen <- all_seen(X); seen[zero, 2] <- FALSE
+  of <- c(1L, 1L, 2:4)
+  expect_true(.useful_columns(cbind(2 * zero + stats::rnorm(n)), X, seen, of, skip = integer())[1])
+  expect_true(.useful_columns(cbind(X[, 2]^2 + stats::rnorm(n, sd = .5)), X, seen, of, skip = integer())[1])
+  gone <- stats::runif(n) < .4; kept <- !gone & stats::runif(n) < .3; y <- cbind(gone + stats::rnorm(n, sd = .5)); empty <- cbind(gone, matrix(FALSE, n, 3L))
+  X <- cbind(stats::rnorm(n), noise); seen <- cbind(!gone & !kept, matrix(TRUE, n, 3L))
+  expect_true(.useful_columns(y, X, seen, 1:4, skip = integer(), empty = empty)[1])
+  # hidden from this network only: that is not used as if the value were missing
+  expect_false(.useful_columns(cbind(kept + stats::rnorm(n, sd = .1)), X, seen, 1:4, skip = integer(), level = .001, empty = empty)[1])
+})
+
+test_that("with many columns the products are tried for the most promising ones, and quickly", {
+  set.seed(7); n <- 400L; X <- matrix(stats::rnorm(n * 120L), n); y <- X[, 70] * X[, 110] + stats::rnorm(n, sd = .5)
+  took <- system.time(use <- .useful_columns(cbind(y), X, X < Inf, 1:120, skip = 1L))[["elapsed"]]
+  expect_true(all(use[c(70, 110)])); expect_lt(sum(use), 10); expect_lt(took, 10)
+})
+
 test_that("classes, several latent columns, constant columns and few rows are handled", {
   set.seed(3); n <- 200L; g <- sample(3L, n, TRUE); X <- cbind(diag(3)[g, ], stats::rbinom(n, 1, .5), 7, stats::rnorm(n)); of <- c(1L, 1L, 1L, 2L, 3L, 4L)
   Y <- cbind(g == 2, g == 3) + matrix(stats::rnorm(2 * n), n)

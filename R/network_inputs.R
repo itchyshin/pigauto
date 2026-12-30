@@ -13,9 +13,10 @@
     truth - mu)
 }
 
-# A column as terms for a smooth curve (up to the 4th power of its normal scores), or as it is with few different values.
+# A column as terms for a smooth curve: up to the 4th power of its normal scores, or one term fewer than it has different values.
 .curve_terms <- function(x) {
-  if (length(unique(x)) < 6L) return(cbind(x))
+  k <- length(unique(x))
+  if (k < 6L) return(outer((x - mean(x)) / max(stats::sd(x), 1e-12), seq_len(max(k - 1L, 1L)), `^`))
   z <- stats::qnorm((rank(x) - 0.5) / length(x))
   cbind(z, z^2, z^3, z^4)
 }
@@ -32,54 +33,75 @@
 
 #' Columns that help to explain what the baseline missed in one trait
 #'
-#' Each other trait and each covariate is tested by itself, with a curve, and each pair by its product, for traits that
-#' depend on two columns only together.
+#' Each other trait and each covariate is tested by itself, with a curve and by whether it was measured, and each pair of
+#' columns by its product, for traits that depend on two columns only together.
 #' @param Y Matrix from `.baseline_misses()`, NA where it may not be used.
 #' @param X Values of all candidates. @param seen Which of them may be read. @param of Candidate number of each column of X.
+#' @param empty Which values of X are known to be missing (and not only kept from this network).
+#' @param most Products are tried for at most this many columns, those with the smallest p-values for the mean or the spread.
 #' @return Logical, one for each candidate.
 #' @noRd
-.useful_columns <- function(Y, X, seen, of, skip, level = 0.1, level_pairs = 0.05) {
-  k <- max(of); use <- logical(k); found <- rep(1, k); rows <- rowSums(is.finite(Y)) > 0L
-  Y[!is.finite(Y)] <- NA
-  test <- setdiff(seq_len(k), skip); score <- matrix(NA_real_, nrow(X), k)
+.useful_columns <- function(Y, X, seen, of, skip, level = 0.1, level_pairs = 0.05, empty = NULL, most = 30L) {
+  k <- max(of); use <- logical(k); Y[!is.finite(Y)] <- NA
+  rows <- stats::complete.cases(Y); test <- setdiff(seq_len(k), skip); found <- rep(1, k)
+  if (sum(rows) < 20L || !length(test)) return(use)
+  spread <- apply(Y, 2L, function(y) abs(y - mean(y, na.rm = TRUE)))
+  score <- matrix(NA_real_, nrow(X), ncol(X)); hint <- rep(1, ncol(X))
   for (s in test) {
-    cols <- which(of == s); ok <- rows & rowSums(!seen[, cols, drop = FALSE]) == 0L
-    ok <- ok & stats::complete.cases(Y)
-    if (sum(ok) < 20L) next
-    x <- X[ok, cols, drop = FALSE]
-    found[s] <- .explains(Y[ok, , drop = FALSE], if (length(cols) == 1L) .curve_terms(x[, 1L]) else x)
-    v <- X[, cols[1L]]; v[!seen[, cols[1L]]] <- NA
-    score[, s] <- stats::qnorm((rank(v, na.last = "keep") - 0.5) / sum(!is.na(v)))
+    cols <- which(of == s); p <- numeric()
+    # Columns measured in the same rows are tested together. The size of a zero-heavy count is empty where the count is 0, so
+    # it is tested apart from the zeros.
+    together <- vapply(cols, function(j) match(TRUE, vapply(cols, function(i) identical(seen[, i], seen[, j]), NA)), 1L)
+    for (g in split(cols, together)) {
+      ok <- rows & seen[, g[1L]]
+      if (sum(ok) < 20L) next
+      p <- c(p, .explains(Y[ok, , drop = FALSE], if (length(g) == 1L) .curve_terms(X[ok, g]) else X[ok, g, drop = FALSE]))
+      for (j in g) {
+        score[ok, j] <- if (length(unique(X[ok, j])) < 3L) X[ok, j] - mean(X[ok, j]) else stats::qnorm((rank(X[ok, j]) - 0.5) / sum(ok))
+        hint[j] <- min(p[length(p)], .explains(spread[ok, , drop = FALSE], cbind(score[ok, j], score[ok, j]^2)))
+      }
+    }
+    if (!is.null(empty)) for (g in cols[!duplicated(together)]) {
+      ok <- rows & (seen[, g] | empty[, g]); flag <- empty[ok, g]
+      if (min(sum(flag), sum(!flag)) >= 10L) p <- c(p, .explains(Y[ok, , drop = FALSE], cbind(flag + 0)))
+    }
+    if (length(p)) found[s] <- min(1, min(p) * length(p))
   }
-  # (at most about a tenth of the chosen columns are expected to be useless: Benjamini and Hochberg's rule)
+  # (Benjamini and Hochberg's rule: with well-behaved misses about a tenth of the chosen columns are useless, with those of
+  # rare classes more. The weight of the network, set with other cells, decides whether what it learned is used.)
   use[test] <- stats::p.adjust(found[test], "BH") < level
-  if (length(test) > 1L && level_pairs > 0) {
-    pairs <- utils::combn(test, 2L)
+  able <- which(of %in% test & colSums(!is.na(score)) > 0L)
+  if (level_pairs > 0 && length(unique(of[able])) > 1L) {
+    all_pairs <- choose(length(able), 2L) - sum(choose(table(of[able]), 2L))
+    if (length(able) > most) able <- sort(able[order(hint[able])[seq_len(most)]])
+    pairs <- utils::combn(able, 2L); pairs <- pairs[, of[pairs[1L, ]] != of[pairs[2L, ]], drop = FALSE]
     for (m in seq_len(ncol(pairs))) {
-      a <- score[, pairs[1L, m]]; b <- score[, pairs[2L, m]]
-      ok <- rows & !is.na(a) & !is.na(b) & stats::complete.cases(Y)
-      if (sum(ok) < 20L || all(use[pairs[, m]])) next
-      if (.explains(Y[ok, , drop = FALSE], a[ok] * b[ok], cbind(a[ok], b[ok], a[ok]^2, b[ok]^2)) < level_pairs / ncol(pairs)) use[pairs[, m]] <- TRUE
+      two <- of[pairs[, m]]; a <- score[, pairs[1L, m]]; b <- score[, pairs[2L, m]]
+      ok <- rows & !is.na(a) & !is.na(b)
+      if (sum(ok) < 20L || all(use[two])) next
+      if (.explains(Y[ok, , drop = FALSE], a[ok] * b[ok], cbind(a[ok], b[ok], a[ok]^2, b[ok]^2)) < level_pairs / all_pairs) use[two] <- TRUE
     }
   }
   use
 }
 
 # Joins small networks, one for each trait, into one ColumnGraphNet that gives the same answers: its hidden units are theirs side
-# by side, and what a network does not read or answer has weight 0. `parts` has NULL for a trait without a network in this fold.
+# by side (`blocks`), and what a network does not read or answer has weight 0. `parts` has NULL for a trait without a network
+# in this fold.
 .join_nets <- function(parts, reads, reads_cov, own, p, n_cov, width, dropout, device) {
-  big <- ColumnGraphNet(input_dim = p, hidden_dim = as.integer(width * length(parts)), n_user_cov = n_cov, dropout = dropout)
-  get <- function(x) as.matrix(x$cpu()); W1 <- matrix(0, width * length(parts), 2L * p + n_cov); B1 <- numeric(nrow(W1))
-  W2 <- matrix(0, nrow(W1), nrow(W1)); B2 <- numeric(nrow(W1)); W3 <- matrix(0, p, nrow(W1)); B3 <- numeric(p)
+  J <- length(parts)
+  big <- ColumnGraphNet(input_dim = p, hidden_dim = as.integer(width * J), n_user_cov = n_cov, dropout = dropout, blocks = J)
+  get <- function(x) as.matrix(x$cpu()); W1 <- matrix(0, width * J, 2L * p + n_cov); B1 <- numeric(nrow(W1))
+  W2 <- array(0, c(J, width, width)); B2 <- matrix(0, J, width); W3 <- matrix(0, p, nrow(W1)); B3 <- numeric(p)
   for (j in seq_along(parts)) if (!is.null(parts[[j]])) {
     net <- parts[[j]]; at <- (j - 1L) * width + seq_len(width); inp <- c(reads[[j]], reads[[j]], reads_cov[[j]]); out <- own[[j]]
     W1[at, inp] <- get(net$enc1$weight)[, inp, drop = FALSE]; B1[at] <- as.numeric(net$enc1$bias$cpu())
-    W2[at, at] <- get(net$enc2$weight); B2[at] <- as.numeric(net$enc2$bias$cpu())
+    W2[j, , ] <- get(net$enc2$weight); B2[j, ] <- as.numeric(net$enc2$bias$cpu())
     W3[out, at] <- get(net$column_out$weight)[out, , drop = FALSE]; B3[out] <- as.numeric(net$column_out$bias$cpu())[out]
   }
   put <- function(par, v) par$copy_(torch::torch_tensor(v, dtype = torch::torch_float()))
   torch::with_no_grad({
-    put(big$enc1$weight, W1); put(big$enc1$bias, B1); put(big$enc2$weight, W2); put(big$enc2$bias, B2)
+    put(big$enc1$weight, W1); put(big$enc1$bias, B1); put(big$enc2$weight, if (J > 1L) W2 else W2[1L, , ]); put(big$enc2$bias, if (J > 1L) B2 else B2[1L, ])
     put(big$column_out$weight, W3); put(big$column_out$bias, B3)
   })
   big$to(device = device)
@@ -88,25 +110,27 @@
 #' One small network for each fold and trait, and what it reads
 #'
 #' The choice for fold k uses only the cells network k is trained on, so the predictions in fold k stay honest.
+#' @param empty Logical matrix, the cells without a value. @param covariate_names Names for `table`.
 #' @return List: `nets`, and for each `can_hide`, `seen` (as for `.train_column_nets()`) and `reads_cov`;
 #'   `table` (folds x traits x candidates, what was chosen) and `join()`, which gives one network for each fold.
 #' @noRd
-.own_networks <- function(new_model, t_X, t_loss, t_mu, can_hide, seen, trait_map, t_covariates) {
+.own_networks <- function(new_model, t_X, t_loss, t_mu, can_hide, seen, trait_map, t_covariates, empty = NULL, covariate_names = NULL) {
   X <- as.matrix(t_X$cpu()); truth <- as.matrix(t_loss$cpu()); mu <- as.matrix(t_mu$cpu()); n <- nrow(X); p <- ncol(X)
   C <- if (!is.null(t_covariates)) as.matrix(t_covariates$cpu()); n_cov <- NCOL(C) * !is.null(C); traits <- length(trait_map)
   of <- integer(p); for (j in seq_len(traits)) of[trait_map[[j]]$latent_cols] <- j
   candidates <- cbind(X, C); of_all <- c(of, traits + seq_len(n_cov))
-  known <- c(vapply(trait_map, function(tm) tm$name %||% "", ""), colnames(C) %||% rep("", n_cov))
+  known <- c(vapply(trait_map, function(tm) tm$name %||% "", ""), covariate_names %||% rep("", n_cov))
   chosen <- array(FALSE, c(length(seen), traits, traits + n_cov), list(NULL, known[seq_len(traits)], known))
+  always <- matrix(TRUE, n, n_cov); gone <- if (!is.null(empty)) cbind(empty, !always)
   for (k in seq_along(seen)) for (j in seq_len(traits)) {
     lc <- trait_map[[j]]$latent_cols; cells <- can_hide[[k]][, lc, drop = FALSE]
     Y <- .baseline_misses(truth[, lc, drop = FALSE], mu[, lc, drop = FALSE], trait_map[[j]])
     Y[!cells] <- NA
-    if (ncol(Y) > 1L && trait_map[[j]]$type == "zi_count") {
-      # (the size is empty where the count is 0, so the two parts are tested one by one)
-      for (part in 1:2) chosen[k, j, ] <- chosen[k, j, ] | .useful_columns(Y[, part, drop = FALSE], candidates, cbind(seen[[k]], matrix(TRUE, n, n_cov)), of_all, j)
-    } else {
-      chosen[k, j, ] <- .useful_columns(Y, candidates, cbind(seen[[k]], matrix(TRUE, n, n_cov)), of_all, j)
+    # (the size of a zero-heavy count is empty where the count is 0, so its two parts are tested one by one)
+    parts <- if (identical(trait_map[[j]]$type, "zi_count")) seq_len(ncol(Y)) else list(seq_len(ncol(Y)))
+    for (part in parts) {
+      chosen[k, j, ] <- chosen[k, j, ] | .useful_columns(Y[, part, drop = FALSE], candidates, cbind(seen[[k]], always), of_all, j,
+                                                         level = 0.1 / length(parts), level_pairs = 0.05 / length(parts), empty = gone)
     }
   }
   jobs <- which(apply(chosen, 1:2, any), arr.ind = TRUE); active <- sort(unique(jobs[, 2L]))
