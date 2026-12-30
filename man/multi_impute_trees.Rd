@@ -130,7 +130,20 @@ levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impu
 \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
-See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.
+
+With the default draws and a number above 1 (here or in \code{options(pigauto.threads = )}), several trees are
+fitted side by side, each in its own forked R process with 1 thread. No more processes run at once than
+\code{threads}, the number of trees or what this R process may use. With \code{NULL} and no option the trees run one
+after the other, because each process holds its own fit: plan for memory to grow with the number of processes.
+
+Trees also run one after the other on Windows, in RStudio, with \code{options(parallelly.fork.enable = FALSE)},
+with Apple's matrix library, inside a forked process, and once torch has been loaded in the session (for
+example after a fit with \code{gnn = TRUE}). Restart R to run trees side by side again.
+
+With the same \code{seed}, trees side by side give the same results as \code{threads = 1}, apart from the recorded run
+times. With \code{seed = NULL}, side by side draws one seed from the current random-number stream and uses it as
+above, so the data sets then differ from those of a run with 1 thread.}
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}, for the default draws only: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as

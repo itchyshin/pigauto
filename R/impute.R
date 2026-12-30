@@ -305,7 +305,8 @@
 #'   single whole number of 1 or more, or `NULL` (default). It limits R's matrix
 #'   library, OpenMP and 'torch' for the length of the call, and the old values
 #'   are put back afterwards, also after an error. It is for the whole call, not
-#'   for each trait, tree or imputation. pigauto starts no workers itself.
+#'   for each trait, tree or imputation. pigauto starts more R processes in one
+#'   case only: [multi_impute_trees()] with its default draws and `threads` above 1.
 #'
 #'   With `NULL`, pigauto uses `options(pigauto.threads = )` if you set it.
 #'   Otherwise it uses at most 2 threads, and never more than this R process may
