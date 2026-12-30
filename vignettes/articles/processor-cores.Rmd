@@ -201,8 +201,8 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 - **It does not reach other processes**, such as ones that your own model function starts.
 - **It does not control a graphics card.**
 - **With the neural network, it can change the results.** Without the network (the default), filled
-  values do not depend on the number of threads, apart from tiny rounding differences. With
-  many completed data sets of a very large table, the rounding can grow into different, equally good draws. With
+  values do not depend on the number of threads, apart from tiny rounding differences in `impute()`.
+  The data sets of `multi_impute()` are the same for a seed. With
   `gnn = TRUE`, a run repeats only with the same `seed` **and** the same number of threads. Report
   both.
 - **It has been tested with one setup only**, OpenBLAS with OpenMP on Linux. `check_pigauto()` says

@@ -99,8 +99,10 @@
 }
 
 # `optional`: do nothing unless a guarded call is running or the user has set options(pigauto.threads).
-.local_threads <- function(threads = NULL, frame = parent.frame(), optional = FALSE) {
-  state <- .thread_state; active <- state$budget; outer <- is.null(active)
+# `one_matrix = TRUE`: the matrix library keeps to one thread, also in the calls inside this one. More threads there round
+# differently, and random draws can turn that into other data sets. pigauto's own loops still use `threads`.
+.local_threads <- function(threads = NULL, frame = parent.frame(), optional = FALSE, one_matrix = FALSE) {
+  state <- .thread_state; active <- state$budget; outer <- is.null(active); had_one <- isTRUE(state$one_matrix)
   if (optional && outer && is.null(threads) && is.null(getOption("pigauto.threads"))) return(invisible(NULL))
   if (!is.null(threads)) threads <- .check_threads(threads)
   if (outer) {
@@ -118,10 +120,12 @@
       if (!is.null(back)) .torch_set(back)
     }
     state$budget <- active
+    state$one_matrix <- had_one
     if (outer) state$torch <- NULL
   }, envir = frame)
   state$budget <- budget
-  both <- min(budget, .blas_most(old$config), na.rm = TRUE)
+  state$one_matrix <- had_one || one_matrix
+  both <- if (state$one_matrix) 1L else min(budget, .blas_most(old$config), na.rm = TRUE)
   .threads_set(both, both)
   if (!is.null(old_torch)) .torch_set(budget)
   invisible(budget)

@@ -26,8 +26,7 @@
 #'   of the draws can run side by side (from version 0.14.0.9000). The first fit
 #'   runs on one core, and so do the chains of tables with more than 16 model
 #'   columns. We suggest 4 threads for a large table; 8 gave little
-#'   more in our tests. In most tables the number changes the data sets for a seed only by rounding. In a very large table the rounding
-#'   can grow into different, equally good draws, so use the same number to repeat a run exactly.
+#'   more in our tests. The number does not change the data sets for a seed.
 #' @param profile_precision `"default"` or `"fast"`, for the default (`"joint"`) draws only: how the variances and covariances are drawn in tables
 #'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first look: in our tests with 11 traits it
@@ -808,7 +807,7 @@ multi_impute <- function(traits, tree, m = 50L,
   .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
   force(traits)
-  .local_threads(threads)
+  .local_threads(threads, one_matrix = draws_method[1L] %in% c("auto", "joint"))
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).

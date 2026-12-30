@@ -250,7 +250,7 @@ test_that("the sweeps of several covariances at once are those of one, with any 
   expect_error(many(2L, A = matrix(0, 2L, 5L)), "Invalid tree"); expect_error(many(2L, at = replace(cell, 1L, 0L)), "Invalid sites")
 })
 
-test_that("tables with class traits get the same data sets with 1 and with 4 threads, apart from rounding", {
+test_that("tables with class traits get the same data sets with 1 and with 4 threads", {
   skip_on_covr()
   skip_on_cran()
   withr::local_options(pigauto.max_threads = 8L)
@@ -262,13 +262,14 @@ test_that("tables with class traits get the same data sets with 1 and with 4 thr
   one <- quiet_lean(multi_impute(d, tree, m = 10L, seed = 5L, threads = 1L, verbose = FALSE)); expect_identical(unique(seen), 1L); calls <- length(seen); seen <- NULL
   four <- quiet_lean(multi_impute(d, tree, m = 10L, seed = 5L, threads = 4L, verbose = FALSE)); expect_identical(unique(seen), 4L); expect_length(seen, calls)
   expect_identical(one$posterior$sampling$from, "chains")
-  # The classes and the measured values are the same. On some computers the filled numbers differ by rounding (up to 9e-6 on
-  # GitHub's Linux; none on our server), as the help page says.
-  for (i in seq_along(one$datasets)) {
-    a <- one$datasets[[i]]; b <- four$datasets[[i]]
-    expect_identical(b[c("b", "k")], a[c("b", "k")]); expect_identical(dimnames(b), dimnames(a))
-    for (nm in c("x", "y")) { expect_identical(b[[nm]][!is.na(d[[nm]])], a[[nm]][!is.na(d[[nm]])]); expect_lt(max(abs(b[[nm]] - a[[nm]])), 1e-4) }
-  }
+  # (with the matrix library on several threads, the numbers differed by up to 1e-3 here, and by more in larger tables;
+  # OMP_NUM_THREADS = 1 before R starts hides that, so the next lines look at the number of threads itself)
+  expect_identical(four$datasets, one$datasets)
+  seen_blas <- NULL; get <- .threads_get
+  testthat::local_mocked_bindings(.fit_baseline_latent = function(...) { seen_blas <<- c(seen_blas, get()$omp_threads); stop("far enough") }, .package = "pigauto")
+  try(quiet_lean(multi_impute(d, tree, m = 2L, seed = 5L, threads = 4L, verbose = FALSE)), silent = TRUE)
+  expect_true(length(seen_blas) > 0L && all(seen_blas %in% c(1L, NA)))
+  expect_false(isTRUE(.thread_state$one_matrix))
 })
 
 test_that("draws at a seed are those of the R sweeps, also where the loose stop would blow up other rounding", {
