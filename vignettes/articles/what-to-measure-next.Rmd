@@ -123,7 +123,7 @@ Neighbours in this figure are relatives. The squares (the top ten at once) crowd
 one block of unmeasured birds, so close that they look like a bar, whereas the circles
 (one at a time) reach every block.
 
-## Did it beat choosing at random?
+## Did it beat ten birds chosen by chance?
 
 We know the hidden masses, so we can measure the ten birds for real and see how much better
 the filled values become. We did this for two kinds of gap (120 birds scattered at random, or
@@ -137,17 +137,17 @@ were missing at the start. It is a root mean square on the log scale, so large m
 | | Scattered gaps | Whole groups |
 |---|--:|--:|
 | Error before | 2.58-fold | 4.03-fold |
-| After ten at random | 2.46-fold | 3.10-fold |
+| After ten birds chosen by chance | 2.46-fold | 3.10-fold |
 | After the top ten at once | 2.21-fold | 2.99-fold |
 | After ten picked one at a time | 2.13-fold | 2.61-fold |
-| Top ten at once beat random | 54 of 60 | 32 of 60 |
-| One at a time beat random | 59 of 60 | 58 of 60 |
+| Top ten at once beat chance | 54 of 60 | 32 of 60 |
+| One at a time beat chance | 59 of 60 | 58 of 60 |
 
 The last two rows count the sets of gaps in which the error after those ten birds was smaller than
-after ten random birds.
+after ten birds chosen by chance. (pigauto fills the gaps in every row of the table; only the choice of the ten birds differs.)
 
 Picking one at a time gave the smallest error for both kinds of gap. When whole groups were missing, it
-brought the typical error down from 4.03-fold to 2.61-fold, against 3.10-fold for ten birds at random.
+brought the typical error down from 4.03-fold to 2.61-fold, against 3.10-fold for ten birds chosen by chance.
 Taking the top ten at once was hardly better than chance there (2.99-fold), and this is the kind of gap
 where you need a plan most.
 
@@ -162,7 +162,7 @@ took one trait at a time and assumed that every trait follows the tree fully. We
 each row below, with three numeric traits, 30% of each missing, and ten new values picked one at a time.
 The numbers show how much of the squared error in the gaps the ten new values removed.
 
-| Traits | Gaps | Ten at random | Old scores | New scores |
+| Traits | Gaps | Ten chosen by chance | Old scores | New scores |
 |---|---|--:|--:|--:|
 | Unrelated, tree signal 0.9 | scattered | 6% | 9% | 11% |
 | Unrelated, tree signal 0.3 | scattered | 6% | 6% | 6% |
@@ -171,23 +171,23 @@ The numbers show how much of the squared error in the gaps the ten new values re
 | Unrelated, tree signal 0.3 | whole groups | 6% | 7% | 7% |
 | Related, tree signal 0.9, 0.5 and 0.2 | whole groups | 11% | 14% | 20% |
 
-If your traits follow the tree weakly and are unrelated, no plan does much better than chance. When traits go together, the
-plan is worth the most.
+If your traits follow the tree weakly and are unrelated, no plan does much better than chance. The new scores gain most over
+the old ones when traits go together.
 
 For categories we hid 120 or more values of diet (trophic level) or lifestyle in the bird table, 30 times for each row. We picked
 ten birds: ask for the best one, enter its predicted class as if it were measured, and ask again. The
 table gives the share of the hidden classes that were right in the end.
 
-| Trait | Gaps | Before | Ten at random | Ten picked | Picked beat random |
+| Trait | Gaps | Before | Ten chosen by chance | Ten picked | Picked beat chance |
 |---|---|--:|--:|--:|--:|
 | Diet | scattered | 79% | 80% | 83% | 30 of 30 |
 | Diet | whole groups | 59% | 68% | 71% | 25 of 30 |
 | Lifestyle | scattered | 76% | 78% | 80% | 27 of 30 |
 | Lifestyle | whole groups | 63% | 68% | 70% | 18 of 30 |
 
-With the scores of version 0.14.0 the picked birds were worse than random ones for diet with whole groups missing (64%
+With the scores of version 0.14.0 the picked birds were worse than birds chosen by chance for diet with whole groups missing (64%
 against 68%). For lifestyle with whole groups missing the old and new scores did about equally well (71% and 70%), and neither
-beat random picks reliably.
+beat chance reliably.
 
 <details>
 <summary>R code for the comparison</summary>
@@ -292,7 +292,7 @@ your file with its tip label and `NA` before you start.
 - Do not compare scores between types of trait. Numeric traits get a
   variance score, whereas categories and yes/no traits get a different one (entropy), which measures how
   unsure the prediction of the class is.
-- `method = "one_at_a_time"` does not work for categories, because the next score depends on the class you find. Enter
+- `method = "one_at_a_time"` does not work for yes/no traits and categories without an order, because the next score depends on the class you find. Enter
   the predicted class of each pick and ask again, as in [our test](#other-traits).
 - It needs one row per species. With [repeated rows](repeated-measurements.html), it stops.
 

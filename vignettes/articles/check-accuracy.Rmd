@@ -531,6 +531,29 @@ the omnivores: only `r omnivores_found` of `r omnivores` were found, and
 good enough, however good the overall figure looks. `diet$per_class` gives, for each class, the share found (`recall`) and the
 share of its labels that were right (`precision`).
 
+### How many right classes can you expect? {#how-many-right}
+
+It depends more on how many relatives you have measured than on the method. We hid 10% of the diets or lifestyles of the
+bundled birds (300 species, 30 sets of gaps) and of all birds in AVONET (9,993 species, 5 sets), and compared pigauto with
+the commonest class, the class of the nearest measured relative, and random forests. The table shows the better of two forests, one
+given the other traits and one given the other traits and the tree.
+
+| Species | Trait | Gaps | Commonest class | Nearest relative | Random forest | pigauto |
+|--:|---|---|--:|--:|--:|--:|
+| 300 | diet | scattered | 52% | 79% | 79% | 79% |
+| 300 | diet | whole groups | 53% | 48% | 51% | 60% |
+| 300 | lifestyle | scattered | 57% | 76% | 80% | 79% |
+| 300 | lifestyle | whole groups | 59% | 45% | 63% | 60% |
+| 9,993 | diet | scattered | 56% | 84% | 86% | 86% |
+| 9,993 | diet | whole groups | 52% | 76% | 81% | 81% |
+| 9,993 | lifestyle | scattered | 59% | 86% | 88% | 87% |
+| 9,993 | lifestyle | whole groups | 59% | 76% | 82% | 82% |
+
+No method came near 90% with 300 birds, because close relatives often differ in diet or lifestyle. To get more reliable classes, keep only those
+that pigauto is sure of. With scattered gaps, the classes given a probability above 0.9 were right in 95% to 99% of cases; they were 16% to 25% of the
+gaps with 300 birds, and about 60% with all birds. Do not use this rule where a whole group is missing from a small table: such
+sure classes were rare there (4% to 9% of the gaps) and often wrong.
+
 <details id="are-the-probabilities-honest">
 <summary>Are the class probabilities honest?</summary>
 

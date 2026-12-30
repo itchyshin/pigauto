@@ -93,15 +93,17 @@ much the same.
 \strong{The score.} In the joint model of \code{impute()} the gaps have, given all measured values, a normal
 distribution on the latent scale, with covariance \eqn{P}. Measuring gap \eqn{s} takes
 \eqn{P_{is}^2 / P_{ss}} from the variance of every gap \eqn{i}. So the score uses the tree signal of each trait, the
-links between traits, the covariates and what the classes tell, and a value of one trait also counts for the gaps
-of related traits. It does not depend on the value you will find. The optional neural network has no part in it.
+links between traits, the covariates and what the classes tell. A number or an ordered class also counts for the gaps of
+related numeric and ordered traits, and a yes/no value or an unordered class for the gaps of related traits of those two types.
+No score counts what a number tells about classes, or the reverse. It does not depend on the value you will find. The optional neural network has no part in it.
 
 \itemize{
 \item \strong{Numbers, counts and proportions:} \code{delta} is the expected fall of the variance, summed over all gaps in numeric and
-ordered traits, compositions and the sizes of zero-heavy counts. Each trait counts in units of its own variance (on the scale of the model,
+ordered traits, compositions and the sizes of zero-heavy counts (also when \code{types} asks for some of them only). Each trait counts in units of its own variance (on the scale of the model,
 for example the log), so that no trait dominates because of its unit.
 \item \strong{Ordered classes:} the same, for the number of the class. A class tells less than a number does: the
-score takes the share of the latent variance that knowing the class removes on average.
+score takes the share of the latent variance that knowing the class removes on average. The effect on other gaps
+in ordered traits is an approximation, rough where the class is nearly sure.
 \item \strong{Yes/no and unordered classes:} \code{delta} is the expected fall of the entropy (how unsure the
 class is, in natural-log units), summed over all gaps in such traits, averaged over the classes that you could find. The latent
 distribution given a class is taken as normal.
@@ -118,9 +120,9 @@ entropies are added up. Species are sorted by the first total where it is above 
 
 \strong{Traits outside the joint model.} A trait that the joint model could not take (see
 \code{traits_not_in_model} in \code{result$fit$baseline_full$joint_latent}), and every trait of a result made with
-\code{trait_model = "older"}, gets the score of versions up to 0.14.0: for one trait at a time,
+\code{trait_model = "older"}, \code{row_group} or \code{species_slopes}, gets the score of versions up to 0.14.0: for one trait at a time,
 Brownian motion on the tree as given (Pagel's \eqn{\lambda = 1}) for numbers, from five measured values, and label
-propagation for classes. These formulas need a table of all pairs of species.
+propagation for classes. A message names such traits. Do not compare their scores with the others. These formulas need a table of all pairs of species.
 
 \strong{Time.} One pass along the tree for each gap. With one core, a table of 5,000 species with two numeric and two
 class traits and 4,000 gaps took about half a minute.

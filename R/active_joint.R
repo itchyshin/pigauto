@@ -10,15 +10,23 @@
 # the reduction away (for a class: the variance between the means of its cut normal distributions, over the whole), which is what
 # a measurement with error variance P[s, s] (1 / rho - 1) does.
 
-# The joint model of a result with the pieces for the scores, or NULL when the result does not have it.
+# The joint model of a result with the pieces for the scores, or NULL when the result does not have it (with a
+# message when that is not what the user chose).
 .active_joint <- function(result) {
   data <- result$data; base <- result$fit$baseline_full %||% result$fit$baseline
-  if (!identical(base$joint_model, "two_part") || is.null(result$tree) || !is.null(data$row_spec)) return(NULL)
+  if (!identical(base$joint_model, "two_part") || is.null(result$tree)) return(NULL)
+  if (!is.null(data$row_spec)) {
+    message("The scores are the older ones, for one trait at a time: the model with `row_group` or `species_slopes` has none of its own.")
+    return(NULL)
+  }
   cm <- .composition_in(data)
   lat <- tryCatch(suppressMessages(suppressWarnings(.fit_baseline_latent(
     if (is.null(cm)) data else cm$data, result$tree, NULL, 0L, base$joint_latent[c("Sigma_phy", "Sigma_res", "step_order")]))),
     error = function(e) NULL)
-  if (is.null(lat)) return(NULL)
+  if (is.null(lat)) {
+    warning("The fitted model could not be used again, so the scores are the older ones, for one trait at a time.", call. = FALSE)
+    return(NULL)
+  }
   en <- lat$fit$engine; m <- en$mats(en$par)
   run <- function(y, nz = en$noise) en$pass(m$A, m$Sr, TRUE, y = y, nz = nz)
   now <- run(en$Y)
@@ -36,7 +44,8 @@
     run(y, nz)$mu
   }
   trait_map <- if (is.null(cm)) data$trait_map else cm$data$trait_map
-  # Columns of the fit that belong to each trait of the table; NULL when the fit does not have all of it.
+  # Columns of the fit that belong to each trait of the table; NULL when the fit does not have it. A class step with too few
+  # species for the fit is left out (`on`: the steps that are there), and a zero-heavy count without zeros has NA for its zero part.
   at <- lapply(data$trait_map, function(tm) {
     new <- if (is.null(cm)) tm$latent_cols else cm$map[[if (is.null(cm$map[[as.character(tm$latent_cols[1L])]])) paste0("keep", tm$latent_cols[1L]) else as.character(tm$latent_cols[1L])]]$new
     if (tm$type == "categorical") {
@@ -44,14 +53,19 @@
       new <- new[st$order[seq_along(st$share)]]
     }
     j <- match(new, lat$latent_cols)
-    if (!length(j) || anyNA(j)) NULL else j
+    if (tm$type == "categorical") j <- j[!is.na(j)]
+    if (!length(j) || anyNA(if (tm$type == "zi_count") j[2L] else j)) NULL else j
   })
+  on <- lapply(lat$steps, function(st) NULL)
+  for (tm in trait_map) if (tm$type == "categorical" && !is.null(st <- lat$steps[[tm$name]])) {
+    on[[tm$name]] <- which(!is.na(match(tm$latent_cols[st$order[seq_along(st$share)]], lat$latent_cols)))
+  }
   names(at) <- vapply(data$trait_map, function(tm) as.character(tm$name), "")
   # (covariance of the steps of an unordered trait within a species)
   cov_in <- lat$fit$species_cov
   if (!is.null(cov_in)) cov_in <- sweep(cov_in[ord, , drop = FALSE], 2L, as.vector(tcrossprod(en$scale)), "/")
   list(at = at, column = column, times = times, mu = now$mu, var = now$var, hidden = en$hidden, scale = en$scale,
-       cuts = en$cuts, steps = lat$steps, species = data$species_names[ord], ord = ord, n = n, K = K, cov_in = cov_in, map = cm$map)
+       cuts = en$cuts, steps = lat$steps, on = on, species = data$species_names[ord], ord = ord, n = n, K = K, cov_in = cov_in, map = cm$map)
 }
 
 # For each hidden cell of an ordered trait: share of its latent variance that the class tells (`rho`), and variance of the
@@ -68,9 +82,10 @@
 
 # Scores of all gaps in numeric, ordered, zero-heavy and composition traits: the variance that a measurement takes from all
 # such gaps together, in units of the variance of each trait (of the number of the class for an ordered one). `traits`: descriptors
-# of the traits to use; `open`: which rows of each are gaps that can be measured.
+# of the traits to use; `open`: which rows of each are gaps that can be measured; `pick`: the traits to suggest (the
+# gaps of the others count too).
 # method "ranked": one row per gap; "one_at_a_time": the picks in order.
-.active_variance <- function(jt, traits, open, top_n, by, one_at_a_time) {
+.active_variance <- function(jt, traits, open, pick, top_n, by, one_at_a_time) {
   n <- jt$n; K <- jt$K
   w <- rho <- matrix(0, n, K); rot <- list()
   cand <- list()
@@ -78,7 +93,7 @@
     tm <- traits[[k]]; j <- jt$at[[tm$name]]; r <- which(open[[k]])
     if (!length(r)) next
     if (tm$type == "zi_count") {
-      p <- stats::pnorm(jt$mu[r, j[1L]] / sqrt(jt$var[r, j[1L]]))
+      p <- if (is.na(j[1L])) rep(1, length(r)) else stats::pnorm(jt$mu[r, j[1L]] / sqrt(jt$var[r, j[1L]]))
       j <- j[2L]; w[r, j] <- p * jt$scale[j]^2; rho[r, j] <- pmax(p, 1e-8)
     } else if (tm$type == "ordinal") {
       o <- .active_ordered(jt$mu[r, j], jt$var[r, j], jt$cuts[[j]], tm$sd)
@@ -87,7 +102,7 @@
       w[r, j] <- 1; rho[r, j] <- 1
       rot[[length(rot) + 1L]] <- list(j = j, M = crossprod(jt$map[[as.character(tm$latent_cols[1L])]]$A) * tcrossprod(jt$scale[j]))
     } else { w[r, j] <- jt$scale[j]^2; rho[r, j] <- 1 }
-    cand[[length(cand) + 1L]] <- data.frame(row = r, k = k)
+    if (pick[k]) cand[[length(cand) + 1L]] <- data.frame(row = r, k = k)
     traits[[k]]$j <- j
   }
   cand <- do.call(rbind, cand)
@@ -141,24 +156,25 @@
     picks[[length(picks) + 1L]] <- if (whole) {
       data.frame(species = jt$species[i], delta_var_total = b$d, delta_entropy_total = 0, n_traits_missing = length(k))
     } else label(a, k, b$d)
-    for (j in on) {
-      u <- jt$column(i, j)
-      for (g in gone) u <- u - g$u * g$u[i, j]
-      v <- u[i, j]
-      known <- u                                  # (P[, s] before the measurement)
-      u <- if (v > 0) u / sqrt(v / rho[i, j]) else u * 0
+    now <- function(j) { u <- jt$column(i, j); for (g in gone) u <- u - g$u * g$u[i, j]; u }        # (P[, s] at this point)
+    noise <- diag(state[[a]]$P)[match(on, state[[a]]$j)] * (1 / rho[i, on] - 1)
+    for (h1 in seq_along(on)) {
+      u <- now(on[h1]); v <- u[i, on[h1]]
+      u <- if (v > 0) u / sqrt(v + noise[h1]) else u * 0
       h <- jt$times(weigh(u)); for (g in gone) h <- h - g$u * sum(g$u * weigh(u))
       uwu <- sum(u * weigh(u))
       gone[[length(gone) + 1L]] <- list(u = u)
-      left <- if (rho[i, j] < 1) known - u * u[i, j]          # (P[, s] after it: the class of s itself is no longer a gap)
       for (c in seq_along(state)) {
         q <- state[[c]]$j; if (!length(q)) next
         uq <- u[rows[c], q]; hq <- h[rows[c], q]
         state[[c]]$P <- state[[c]]$P - tcrossprod(uq)
         state[[c]]$B <- state[[c]]$B - tcrossprod(hq, uq) - tcrossprod(uq, hq) + uwu * tcrossprod(uq)
-        if (!is.null(left)) state[[c]]$B <- state[[c]]$B - w[i, j] * tcrossprod(left[rows[c], q])
       }
-      if (!is.null(left)) w[i, j] <- 0
+    }
+    for (j in on[rho[i, on] < 1]) {               # (what is left of a gap with a known class is no gap any more)
+      u <- now(j)
+      for (c in seq_along(state)) if (length(q <- state[[c]]$j)) state[[c]]$B <- state[[c]]$B - w[i, j] * tcrossprod(u[rows[c], q])
+      w[i, j] <- 0
     }
     keep <- setdiff(state[[a]]$k, k); state[[a]]$k <- keep
     q <- match(unlist(lapply(traits[keep], `[[`, "j")), state[[a]]$j); q <- sort(q)
@@ -179,26 +195,27 @@
 # Expected fall of the entropy of all gaps in yes/no and unordered traits (and of the zero part of zero-heavy counts) when the
 # class of one of them becomes known. For each class that could be found, the latent values of the other gaps get the mean and
 # variance given that class (the cut normal distribution, one step after the other), and with them new probabilities.
-.active_entropy <- function(jt, traits, open) {
-  n <- jt$n
-  use <- which(vapply(open, any, NA)); if (!length(use)) return(NULL)
+.active_entropy <- function(jt, traits, open, pick) {
   cols <- lapply(traits, function(tm) { j <- jt$at[[tm$name]]; if (tm$type == "categorical") j else j[1L] })
+  use <- which(vapply(open, any, NA) & !vapply(cols, anyNA, NA)); if (!any(pick[use])) return(NULL)
+  # Steps of each trait: their shares (for those that the fit does not have), and which the fit has.
+  steps <- lapply(traits, function(tm) if (tm$type == "categorical") list(share = jt$steps[[tm$name]]$share, on = jt$on[[tm$name]]) else list(share = 0.5, on = 1L))
   H <- function(P) { P <- pmax(P, 1e-300); -rowSums(P * log(P)) }
   target <- lapply(use, function(k) {
     r <- which(open[[k]]); j <- cols[[k]]
     C <- array(0, c(length(r), length(j), length(j)))
     if (length(j) > 1L && !is.null(jt$cov_in)) for (a in seq_along(j)) C[, , a] <- jt$cov_in[r, j + jt$K * (j[a] - 1L)]
     for (a in seq_along(j)) C[, a, a] <- jt$var[r, j[a]]
-    list(r = r, j = j, m = jt$mu[r, j, drop = FALSE], C = C)
+    list(r = r, j = j, m = jt$mu[r, j, drop = FALSE], C = C, st = steps[[k]])
   })
   # Classes of a trait in the order of its steps: the first "yes" decides, and none is the last class.
-  probs <- function(m, C) {
-    q <- ncol(m)
-    .step_probs(m, C, seq_len(q), list(share = rep(0, q), order = seq_len(q + 1L)), q + 1L)
+  probs <- function(m, C, st) {
+    S <- length(st$share)
+    .step_probs(m, C, st$on, list(share = st$share, order = seq_len(S + 1L)), S + 1L)
   }
   out <- list()
-  for (z in seq_along(use)) {
-    k <- use[z]; j <- cols[[k]]; q <- length(j)
+  for (z in which(pick[use])) {
+    k <- use[z]; j <- cols[[k]]; q <- length(j); st <- steps[[k]]
     d <- vapply(seq_along(target[[z]]$r), function(e) {
       i <- target[[z]]$r[e]
       U <- lapply(j, function(h) jt$column(i, h))
@@ -220,10 +237,15 @@
         list(now = now, m = m + V[, a] * by, V = V - less * tcrossprod(V[, a]), p = stats::pnorm(g * x))
       }
       add <- function(now, p) for (t in seq_along(now)) {
-        P <- probs(now[[t]]$m, now[[t]]$C)
+        P <- probs(now[[t]]$m, now[[t]]$C, target[[t]]$st)
         mean_P[[t]] <<- mean_P[[t]] + p * P; after[[t]] <<- after[[t]] + p * H(P)
       }
-      for (a in seq_len(q)) {
+      for (step in seq_along(st$share)) {
+        a <- match(step, st$on)
+        if (is.na(a)) {                          # (a step that the fit does not have: its share, and it tells nothing else)
+          y <- p_left * st$share[step]; add(now, y); own <- c(own, y); p_left <- p_left - y
+          next
+        }
         y <- cut(now, m, V, a, TRUE); add(y$now, p_left * y$p); own <- c(own, p_left * y$p)
         y <- cut(now, m, V, a, FALSE); p_left <- p_left * y$p
         now <- y$now; m <- y$m; V <- y$V

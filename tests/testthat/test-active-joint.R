@@ -129,3 +129,43 @@ test_that("results without the joint model keep the older scores", {
   s <- suggest_next_observation(res, 1000L)
   expect_equal(s$delta, unname(old[s$species]), tolerance = 1e-12)
 })
+
+test_that("a trait with a class too rare for a step of its own stays in the joint model", {
+  x <- table_with_gaps(100); set.seed(1)
+  k <- factor(sample(rep(c("u", "v", "w", "q", "r"), c(74, 20, 4, 1, 1)))); d <- data.frame(a = x$d$a, k = k, row.names = rownames(x$d))
+  d$k[sample(which(k %in% c("u", "v")), 25)] <- NA
+  res <- quiet(impute(d, x$tree, verbose = FALSE)); jt <- .active_joint(res)
+  st <- jt$steps$k; expect_lt(length(jt$on$k), length(st$share)); expect_length(jt$at$k, length(jt$on$k))
+  s <- suggest_next_observation(res, 100L, types = "categorical")
+  expect_equal(nrow(s), 25L); expect_true(all(s$delta > 0))
+  # the entropy of a gap by itself is the least that its class takes away (the probabilities of the fit are a little less sure)
+  P <- res$prediction$probabilities$k[s$species, ]; expect_true(all(s$delta > -rowSums(P * log(P)) - 0.05))
+})
+
+test_that("`types` chooses the rows and leaves the scores as they are", {
+  x <- table_with_gaps(); d <- x$d; d$c <- round(d$c * 5); storage.mode(d$c) <- "integer"
+  res <- quiet(impute(d, x$tree, verbose = FALSE)); all_types <- suggest_next_observation(res, 1000L)
+  some <- suggest_next_observation(res, 1000L, types = "count")
+  expect_identical(unique(some$trait), "c")
+  expect_equal(some$delta, all_types$delta[all_types$trait == "c"], tolerance = 1e-10)
+})
+
+test_that("older scores for a result with the joint model come with a message or a warning", {
+  x <- table_with_gaps(); res <- quiet(impute(x$d, x$tree, verbose = FALSE))
+  part <- res; real <- .active_joint
+  local_mocked_bindings(.active_joint = function(result) { jt <- real(result); jt$at$b <- NULL; jt })
+  expect_message(s <- suggest_next_observation(res, 1000L), "Not in the joint model: b")
+  expect_true("b" %in% s$trait)
+  local_mocked_bindings(.active_joint = real)
+  local_mocked_bindings(.fit_baseline_latent = function(...) stop("no"))
+  expect_warning(suggest_next_observation(res), "older ones")
+  res$data$row_spec <- list(group = "g")
+  expect_message(suggest_next_observation(res), "row_group")
+})
+
+test_that("a zero-heavy count without zeros is scored as a count", {
+  x <- table_with_gaps(80); d <- data.frame(a = x$d$a, z = 1L + stats::rpois(x$n, 6), row.names = rownames(x$d)); d$z[1:15] <- NA
+  res <- quiet(impute(d, x$tree, trait_types = c(z = "zi_count"), verbose = FALSE))
+  expect_silent(s <- suggest_next_observation(res, 1000L))
+  expect_true(all(is.finite(s$delta))); expect_lt(max(s$delta[s$trait == "z"]), 20)
+})

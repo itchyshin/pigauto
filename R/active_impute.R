@@ -363,15 +363,17 @@ lp_entropy_reduction_categorical <- function(oh, sim, target = NULL) {
 #' \strong{The score.} In the joint model of \code{impute()} the gaps have, given all measured values, a normal
 #' distribution on the latent scale, with covariance \eqn{P}. Measuring gap \eqn{s} takes
 #' \eqn{P_{is}^2 / P_{ss}} from the variance of every gap \eqn{i}. So the score uses the tree signal of each trait, the
-#' links between traits, the covariates and what the classes tell, and a value of one trait also counts for the gaps
-#' of related traits. It does not depend on the value you will find. The optional neural network has no part in it.
+#' links between traits, the covariates and what the classes tell. A number or an ordered class also counts for the gaps of
+#' related numeric and ordered traits, and a yes/no value or an unordered class for the gaps of related traits of those two types.
+#' No score counts what a number tells about classes, or the reverse. It does not depend on the value you will find. The optional neural network has no part in it.
 #'
 #' \itemize{
 #'   \item \strong{Numbers, counts and proportions:} \code{delta} is the expected fall of the variance, summed over all gaps in numeric and
-#'     ordered traits, compositions and the sizes of zero-heavy counts. Each trait counts in units of its own variance (on the scale of the model,
+#'     ordered traits, compositions and the sizes of zero-heavy counts (also when \code{types} asks for some of them only). Each trait counts in units of its own variance (on the scale of the model,
 #'     for example the log), so that no trait dominates because of its unit.
 #'   \item \strong{Ordered classes:} the same, for the number of the class. A class tells less than a number does: the
-#'     score takes the share of the latent variance that knowing the class removes on average.
+#'     score takes the share of the latent variance that knowing the class removes on average. The effect on other gaps
+#'     in ordered traits is an approximation, rough where the class is nearly sure.
 #'   \item \strong{Yes/no and unordered classes:} \code{delta} is the expected fall of the entropy (how unsure the
 #'     class is, in natural-log units), summed over all gaps in such traits, averaged over the classes that you could find. The latent
 #'     distribution given a class is taken as normal.
@@ -388,9 +390,9 @@ lp_entropy_reduction_categorical <- function(oh, sim, target = NULL) {
 #'
 #' \strong{Traits outside the joint model.} A trait that the joint model could not take (see
 #' \code{traits_not_in_model} in \code{result$fit$baseline_full$joint_latent}), and every trait of a result made with
-#' \code{trait_model = "older"}, gets the score of versions up to 0.14.0: for one trait at a time,
+#' \code{trait_model = "older"}, \code{row_group} or \code{species_slopes}, gets the score of versions up to 0.14.0: for one trait at a time,
 #' Brownian motion on the tree as given (Pagel's \eqn{\lambda = 1}) for numbers, from five measured values, and label
-#' propagation for classes. These formulas need a table of all pairs of species.
+#' propagation for classes. A message names such traits. Do not compare their scores with the others. These formulas need a table of all pairs of species.
 #'
 #' \strong{Time.} One pass along the tree for each gap. With one core, a table of 5,000 species with two numeric and two
 #' class traits and 4,000 gaps took about half a minute.
@@ -508,7 +510,7 @@ suggest_next_observation <- function(result, top_n = 10L,
   joint <- vapply(trait_map, function(tm) !is.null(jt$at[[tm$name]]), logical(1))
   joint_cells <- joint_species <- NULL
   if (any(joint)) {
-    use <- trait_map[joint & vapply(trait_map, function(tm) tm$type %in% types, NA)]
+    use <- trait_map[joint]
     if (method == "one_at_a_time") {
       left_out <- vapply(trait_map, function(tm) tm$type %in% types && anyNA(X[listed, tm$latent_cols[1L]]), NA) &
         (!joint | vapply(trait_map, function(tm) tm$type %in% c(disc_types, "zi_count"), NA))
@@ -517,8 +519,9 @@ suggest_next_observation <- function(result, top_n = 10L,
                 paste(vapply(trait_map[left_out], `[[`, character(1), "name"), collapse = ", "),
                 ". It works only for numeric, ordered and composition traits in the joint model.")
       }
-      use <- Filter(function(tm) !(tm$type %in% c(disc_types, "zi_count")), use)
     }
+    # Only the chosen types are suggested, but the gaps of all traits count.
+    pick <- vapply(use, function(tm) tm$type %in% types && (method == "ranked" || !(tm$type %in% c(disc_types, "zi_count"))), NA)
     # Rows of each trait, in the order of the fit, that are gaps to measure.
     open <- lapply(use, function(tm) {
       gap <- is.na(X[, tm$latent_cols[1L]]) & listed
@@ -527,15 +530,15 @@ suggest_next_observation <- function(result, top_n = 10L,
     })
     is_disc <- vapply(use, function(tm) tm$type %in% disc_types, NA)
     is_zi <- vapply(use, function(tm) tm$type == "zi_count", NA)
-    v <- .active_variance(jt, use[!is_disc], open[!is_disc], top_n, by, method == "one_at_a_time")
+    v <- .active_variance(jt, use[!is_disc], open[!is_disc], pick[!is_disc], top_n, by, method == "one_at_a_time")
     if (method == "one_at_a_time") {
       if (!is.null(v)) return(structure(v, class = c("pigauto_active", "data.frame"), by = by))
       trait_map <- list()                       # no candidates: the empty table below
     } else {
-      e <- .active_entropy(jt, use[is_disc | is_zi], open[is_disc | is_zi])
+      e <- .active_entropy(jt, use[is_disc | is_zi], open[is_disc | is_zi], pick[is_disc | is_zi])
       if (by == "species") {
         joint_species <- v
-        if (!is.null(v)) v <- .active_variance_rows(use[!is_disc], open[!is_disc], spp[jt$ord])
+        if (!is.null(v)) v <- .active_variance_rows(use[!is_disc & pick], open[!is_disc & pick], spp[jt$ord])
       }
       # (a zero-heavy count has one row: the size and the zero part)
       zi <- if (!is.null(e) && !is.null(v)) match(paste(e$species, e$trait, sep = "\r"), paste(v$species, v$trait, sep = "\r"))
@@ -545,6 +548,11 @@ suggest_next_observation <- function(result, top_n = 10L,
       }
       joint_cells <- rbind(v, e)
       trait_map <- trait_map[!joint]
+      apart <- vapply(trait_map, function(tm) tm$type %in% types && anyNA(X[listed, tm$latent_cols[1L]]), NA)
+      if (any(apart)) {
+        message("Not in the joint model: ", paste(vapply(trait_map[apart], `[[`, character(1), "name"), collapse = ", "),
+                ". The scores of such traits come from older formulas for one trait at a time, so do not compare them with the others.")
+      }
     }
   }
 
