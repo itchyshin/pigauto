@@ -98,7 +98,8 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
       graphics::text(row(n_joint), col(n_joint), n_joint,
                      col = ifelse(joint > 0.5 * max(joint), "white", "black"))
     }
-    graphics::title(paste("Rows with both traits missing, of", nrow(miss)))
+    graphics::title(paste("Rows with both traits missing, of", nrow(miss)), line = 2)
+    graphics::mtext("On the diagonal: rows with that trait missing", side = 3, line = 0.6)
   } else {
     if (type == "phylo") {
       if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object for phylo ordering.")

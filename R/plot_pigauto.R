@@ -201,7 +201,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     ggplot2::theme_minimal() +
     ggplot2::labs(
       title = paste0("Imputation uncertainty: ", trait_name, if (zi) ", if not zero"),
-      subtitle = if (zi) "The chance that it is not zero is in prediction$probabilities.",
+      subtitle = paste0("Line: prediction. Bars: 95% intervals.", if (zi) " The chance that it is not zero is in prediction$probabilities."),
       x = "Species (sorted by prediction)", y = y_label
     )
 

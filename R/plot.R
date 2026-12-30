@@ -139,7 +139,6 @@ plot.pigauto_result <- function(x, ...) {
   on.exit(par(op), add = TRUE)
 
   col_line <- .pigauto_colours$gnn
-  col_fill <- adjustcolor(col_line, alpha.f = 0.15)
 
   # Helper for each panel
   .panel <- function(y, ylab, main) {
@@ -149,10 +148,6 @@ plot.pigauto_result <- function(x, ...) {
     plot(ep, yy, type = "n", xlab = "", ylab = ylab, main = main,
          las = 1, bty = "l", ...)
     mtext("Epoch", side = 1, line = 2.5, cex = par("cex") * 1.1)
-    # Light fill under line
-    polygon(c(ep, rev(ep)),
-            c(rep(par("usr")[3], length(ep)), rev(yy)),
-            col = col_fill, border = NA)
     lines(ep, yy, col = col_line, lwd = 1.8)
   }
 
@@ -213,8 +208,8 @@ plot.pigauto_result <- function(x, ...) {
   on.exit(par(op), add = TRUE)
 
   bp <- barplot(gate_vals, names.arg = trait_names, col = colours,
-                ylab = "Calibrated gate value", border = NA,
-                main = "Blend gate per trait",
+                ylab = "Weight (gate), from 0 to 1", border = NA,
+                main = "Weight of the neural network for each trait",
                 ylim = c(0, (if (none) cap else max(gate_vals)) * 1.15), ...)
 
   if (none) {
@@ -640,9 +635,14 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       points(obs_vals[ok], pred_vals[ok], pch = 16, cex = 0.7, col = col_pt)
 
       # Correlation annotation
-      if (sum(ok) > 2L) {
-        r_val <- cor_for_scoring(obs_vals[ok], pred_vals[ok])
-        mtext(paste0("r = ", round(r_val, 3)), side = 3, adj = 1,
+      # (of the filled values alone where the plot can tell: a measured value comes
+      # back unchanged and would raise r)
+      own <- if (has_int) ok & (hi > lo) %in% TRUE else ok
+      if (sum(own) <= 2L) own <- ok
+      if (sum(own) > 2L) {
+        r_val <- cor_for_scoring(obs_vals[own], pred_vals[own])
+        mtext(paste0("r = ", round(r_val, 3), if (sum(own) < sum(ok)) paste0(" (", sum(own), " filled values)")),
+              side = 3, adj = 1,
               cex = 0.75, col = "#636363", line = 0.2)
       }
     } else {
