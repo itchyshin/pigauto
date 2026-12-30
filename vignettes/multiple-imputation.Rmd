@@ -15,19 +15,15 @@ knitr::opts_chunk$set(
 )
 ```
 
-You want to fit a regression, but some species lack a measurement. If you fill
-each gap with one predicted value and carry on, the model treats a guess as a
-measurement, and your standard errors come out too small. Leaving those species out
-has its own costs (see Nakagawa and Freckleton 2008 on the dangers of ignoring missing
-data). Here we show what pigauto can do about this, which tables qualify, and how far we
-trust the answer. The main example gives one slope whose standard error allows for the gaps, but treat it as
-experimental (see the warning below).
+You want to fit a regression, but some species lack a measurement. If you fill each gap with one predicted value,
+the model treats a guess as a measurement, and your standard errors come out too small. Leaving those species out
+has its own costs (Nakagawa and Freckleton 2008). Here you get one pooled slope whose standard error allows for the
+gaps. Treat it as experimental.
 
 *For tables of measurements with one row per species. Version: 0.14.0 or later
 ([how to install it](getting-started.html#install-from-github)). The outputs were saved with version 0.14.0.
-Time: about two minutes
-of computing, most of it for the full check in step 5. If you only want one filled
-table, [Getting started](getting-started.html) is enough.*
+Computing takes about two minutes, most of it for the check in step 5. If you only want one filled table,
+[Getting started](getting-started.html) is enough.*
 
 ## The short answer {#the-short-answer}
 
@@ -36,23 +32,22 @@ every species is in your tree, and your model is a straight-line regression
 on those traits. Please check the [full conditions](#choose-a-route) before you follow the five
 steps below.
 
-**What if my table has repeated rows or covariates?** `multi_impute()` takes both, and
-`with_imputations()` and `pool_mi()` accept the completed data sets. The results for pooled slopes on this page had neither. See [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) and
+**What if my table has repeated rows or covariates?** `multi_impute()` takes both, and `with_imputations()` and
+`pool_mi()` accept the completed data sets. The conditions for pooling [below](#choose-a-route) are stricter: they cover the tables that we tested most. See [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) and
 [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables).
 
 **What if my table has categories?** `multi_impute()` takes yes/no traits, ordered states, categories and counts with
 many zeros, and prints a note when one of them has gaps. In our simulations slopes on such filled traits could come out
 too close to zero (see "Draws from one joint model" in `?multi_impute`). If your regression does not need that column,
-you can leave it out. If it does, you also have two choices outside pigauto:
+leave it out. If it does, you also have two choices outside pigauto:
 
-- *Complete cases*: fit your model to the species with every value measured. You lose
-  species, and your standard errors grow. The slope is still sound if your model is right
-  and if, among species with the same predictor values, those with gaps have the same kind
-  of response as those without.
-- *A joint model*: fit one Bayesian model that contains your regression, the tree and
-  the unknown values together. In the `brms` package, for example, `mi()` does this for gaps
-  in continuous variables ([brms guide to missing values](https://paulbuerkner.com/brms/articles/brms_missings.html)). It takes more work to set up and to check, and we have not
-  tested it.
+- *Complete cases*: fit your model to the species with every value measured. You lose species, and your standard
+  errors grow. The slope is still sound if your model is right and if, among species with the same predictor values,
+  those with gaps have the same kind of response as those without.
+- *A joint model*: fit one Bayesian model with your regression, the tree and the unknown values together. In `brms`,
+  `mi()` does this for gaps in continuous variables
+  ([brms guide to missing values](https://paulbuerkner.com/brms/articles/brms_missings.html)). It takes more work,
+  and we have not tested it.
 
 **Do not publish the pooled slope on its own.** This route is experimental. See
 [what we tested](#pooling-validation). If you use it, report the
@@ -77,11 +72,10 @@ We do all five for a phylogenetic regression of wing length on body mass in 300 
 
 ## Which imputations can be pooled {#choose-a-route}
 
-To combine results with Rubin's rules, each filled value must be a draw from
-the range of values that remain plausible given your data,
-the tree and the model. The model's own numbers (its variances and correlations, say) are estimates too, so each data set must have
-its own plausible values of them; with the best values in all data sets, the pooled standard errors are too small (Rubin 1987; van Buuren 2018,
-section 3.2). This is what `multi_impute()` makes by default.
+To combine results with Rubin's rules, each filled value must be a draw from the range of values that remain
+plausible given your data, the tree and the model. The model's variances and correlations are estimates too, so each
+data set must have its own plausible values of them. Otherwise the pooled standard errors are too small (Rubin 1987;
+van Buuren 2018, section 3.2). `multi_impute()` does this by default.
 
 Pool your fits only if all of the following hold.
 
@@ -167,11 +161,10 @@ All traits here are positive, so pigauto logs them before fitting and converts t
 filled values back to grams and millimetres. If your columns are already logged, set
 `log_transform = FALSE`; otherwise they are logged twice.
 
-The four traits share one model, so a bird's measured wing length helps to fill its
-missing mass. It is the model that `impute()` uses, fitted once by restricted maximum likelihood (REML). Each completed data set
-then gets its own variances and correlations, drawn from the values that fit the data about as well, so the data sets also
-differ in what we do not know about the model. A `seed` makes the run repeatable and leaves the random
-numbers in the rest of your session unchanged.
+The four traits share one model, the one that `impute()` uses, so a bird's measured wing length helps to fill its
+missing mass. Each completed data set gets its own variances and correlations, drawn from the values that fit the data
+about as well, so the data sets also differ in what we do not know about the model. A `seed` makes the run repeatable
+and leaves the random numbers in the rest of your session unchanged.
 
 ### Check that the model converged {#check-that-the-sampler-converged}
 
@@ -322,10 +315,9 @@ round(rbind(complete_cases = one_slope(complete),
 #> nothing_hidden 0.357 0.010
 ```
 
-Not here. All three slopes agree, and complete cases did as well as pooling (205 birds have
-both measurements, and the gaps are random). Pooling can help more when gaps are spread over many
-columns, so that few species are complete, or when the gaps are not random but depend on
-something else that you measured. We therefore suggest that you report both.
+Not here. All three slopes agree (205 birds have both measurements, and the gaps are random). Pooling can help more
+when gaps are spread over many columns, so that few species are complete, or when gaps depend on something else that
+you measured. We therefore suggest that you report both.
 
 The figure shows why we need more than one data set. The slope moves from one to the next, and
 the pooled interval includes that movement.
@@ -516,14 +508,10 @@ The prediction, 282 g, is close to the measured 301 g. The interval is much less
 certain: this bird could plausibly weigh anything from about 100 to 800 g. One close
 prediction does not tell you that the method is accurate.
 
-The interval is lopsided because pigauto works on the log scale here, where a bird three
-times lighter than predicted is about as plausible as one three times heavier, and in
-grams the second is a much bigger step. (The point is the average on the log scale,
-converted back to grams. The interval is also worked out on the log scale, from the mean and the spread of the draws.
-Only the standard deviation uses the draws in grams.)
-
-These numbers are from a Linux server. Another computer can give slightly different draws from the same code and
-seed, so do not expect to match every digit.
+The interval is lopsided because pigauto works on the log scale: in grams, three times heavier is a much bigger step
+than three times lighter. (The point is the average on the log scale, converted back to grams. The interval also comes
+from the mean and spread of the draws on the log scale. Only the standard deviation uses the draws in grams.) These
+numbers are from a Linux server; another computer can give slightly different draws from the same seed.
 
 To see the draws themselves, take this bird's mass from each completed data set.
 
@@ -584,9 +572,8 @@ slope](#check-a-known-slope).
 ## Try other models {#try-other-models}
 
 `pool_mi()` also takes fits from other packages. [More models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
-has the code. Most of those examples do not meet the
-[conditions for pooling](#choose-a-route), so use them to set up your code, and do not
-report their pooled estimates.
+has the code. Most of those examples do not meet the [conditions for pooling](#choose-a-route), so do not report
+their pooled estimates.
 
 - [Mixed models with lme4 and glmmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mixed-models-lme4-and-glmmtmb){#mixed-models-lme4-and-glmmtmb}
 - [A location-scale model with drmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#location-scale-model-drmtmb){#location-scale-model-drmtmb}
@@ -605,27 +592,18 @@ the page of other models, for [brms](https://itchyshin.github.io/pigauto/article
 
 ### Repeated observations within species
 
-`multi_impute()` makes completed data sets from several rows per species, with
-covariates, species slopes and a group effect
-([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). Yes/no, ordered,
-class and zero-heavy traits are taken too, but not with species slopes or a group effect, which are for numeric
-traits only. The model for rows takes at most 24 columns (a category trait counts
-as one column fewer than it has classes, and a zero-heavy count as two). If your table
-cannot be filled this way, you could average to one row per species, but you then lose the
-variation within species. When you need that variation, use a model that includes the
-repeated measurements, the covariates and the phylogeny. You can often fit such a model to
-the observed rows alone, as long as only the outcome has gaps and missingness depends only
-on what you measured. Gaps in a predictor are harder, because you need an imputation method
-that keeps the variation within species. Random noise around species means is not enough,
-because it ignores the uncertainty in the means themselves.
+`multi_impute()` makes completed data sets from several rows per species
+([how to, and its limits](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
+If your table cannot be filled this way, you could average to one row per species, but you then lose the variation
+within species. When you need that variation, use a model that includes the repeated measurements, the covariates and
+the phylogeny. You can often fit such a model to the observed rows alone, as long as only the outcome has gaps and
+missingness depends only on what you measured. Gaps in a predictor are harder, because you need an imputation method
+that keeps the variation within species. Random noise around species means is not enough, because it ignores the
+uncertainty in the means themselves.
 
-`impute()` gives numeric traits a standard deviation for each row, if enough species have
-several rows.
-
-The prediction *intervals* from `impute()` are not for a pooled regression, but you can use
-them for single missing values. Their coverage can fall below 95%, for example in small
-trees or when a whole *clade* (a group of relatives) that lacks data evolved much faster than the rest
-(numbers in [`?impute`](../reference/impute.html)).
+The prediction intervals from `impute()` are not for a pooled regression, but you can use them for single missing
+values. Their coverage can fall below 95%, for example in small trees or when a whole *clade* (a group of relatives)
+that lacks data evolved much faster than the rest (numbers in [`?impute`](../reference/impute.html)).
 
 ## Older versions {#older-versions}
 
@@ -646,6 +624,8 @@ warns that it cannot check where the fits came from, and pools them anyway. If y
 continuous predictor for `lm`, logistic `glm` or `lmer` with one random intercept, without the tree. None of its results in our
 October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
 Use `multi_impute()`, which needs a tree, or for data with no tree a general package such as `smcfcs` or `jomo`.
+Setting `n_imputations` in `impute()` (also deprecated) does not help here: you still get one completed table, and the extra draws in
+`prediction$imputed_datasets` only show how much the predictions vary. Do not pool them.
 
 ## Where to go next
 

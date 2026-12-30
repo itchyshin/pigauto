@@ -18,14 +18,15 @@ resource_files:
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? Try it when a trait
-follows a curve in another trait or in a covariate (e.g., growth that peaks at a middle temperature), or when covariates
-act together. In our simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. When the relations are straight lines, or there are none, leave it off: it gains nothing and takes longer.
-We show here how to test it on your own data and how to read the output.
+pigauto can add a graph neural network (GNN) to its predictions. Try it when a trait follows a curve in another
+trait or in a covariate (e.g., growth that peaks at a middle temperature), or when covariates act together. In our
+simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. With straight
+or absent relations, leave it off.
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later, and the
-[development version](getting-started.html#install-development) for the example with `growth_sim`. The network also needs Torch, a separate library. The comparison on this page fits
-the network five times and took us about three minutes, and we show our results, so you can read without running it.*
+[development version](getting-started.html#install-development) for the `growth_sim` example. The network also needs
+Torch, a separate library. The comparison on this page took us about three minutes, and we show our results, so you
+can read without running it.*
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
 
@@ -42,7 +43,7 @@ network can learn a curve.
 ## An example where the network helps {#example-covariates}
 
 The network is most useful when several covariates act through curves and together, and you do not know how. We
-made a small data set of this kind, `growth_sim` (simulated, so we know the truth). It has the growth rates of 300 species. Growth is
+made a data set of this kind, `growth_sim` (simulated, so we know the truth). It has the growth rates of 300 species. Growth is
 highest near 26 °C, but only where it rains enough. Nitrogen helps up to a point, elevation does nothing, and only
 30% of what is left follows the tree.
 
@@ -86,8 +87,7 @@ a fill is typically wrong by a factor of 1.33. (The code for the first and third
 [our script](https://github.com/itchyshin/pigauto/blob/main/script/network_0140/growth.R).) We did not have to tell it that there was a peak, or which covariates act together. It took
 35 seconds on one processor core, against about 1 second.
 
-We designed these data so that the network can help. They show what it can do, and say nothing about your own table. So
-[test it on your own data](#compare-the-baseline-with-the-gnn).
+We designed these data so that the network can help, so [test it on your own data](#compare-the-baseline-with-the-gnn).
 
 Was this a lucky set? We repeated the example with 100 new versions of the data (`growth_sim` is one draw from a recipe). The network was better than all
 the other methods in every one of them: a typical error of 1.37 on average, against 1.78 for the default, 1.56 with squares and
@@ -413,8 +413,7 @@ more than the gate.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 
-How sure can we be of the filled values? pigauto gives several outputs, and we read them in the same way
-with and without the network. Each one answers a different question, so it is best to start from yours.
+You read the uncertainty outputs in the same way with and without the network. Each answers a different question.
 
 ::: {.pa-uncertainty-table}
 | Your question | Output to inspect | What it tells you |
@@ -427,74 +426,50 @@ with and without the network. Each one answers a different question, so it is be
 
 ### Conformal intervals
 
-By default most gaps get [their own interval from their standard error](#the-se-column), with and without the network. Conformal intervals
-remain for the cases listed there. (You can ask for them with `interval_method = "conformal"`, but that choice is deprecated.)
-
-A **conformal interval** is built from past errors. pigauto predicts measured values that it set aside, and
-the size of those errors sets the width. If the cells you want to fill are like the
-cells set aside, about 95% of the 95% intervals should contain the true value.
-
-Real gaps often break this condition, for example when a whole genus is unmeasured. pigauto also uses the
-same set-aside values to choose its settings. So 95% is the target and not a promise, and your own hidden values show how
-close you are (this is why we call the interval a nominal held-out diagnostic). The
-[interval results](validation-results.html#prediction-interval-results) show where it fell short in simulations.
-
-Each interval is for one cell, so it says nothing about a mean, a slope or the table as a whole. For a count
-with many zeros (`zi_count`), it describes the size of the count given that it is not zero. The chance of a non-zero count is in
-`result$prediction$probabilities`.
+A **conformal interval** takes its width from errors on measured values that pigauto set aside, so all gaps of a
+trait share it. By default it is used only in a few cases ([which ones](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration); asking for it with
+`interval_method = "conformal"` is deprecated). If the cells you fill are like the set-aside cells, about 95% of the
+95% intervals should contain the true value. Real gaps often break this, for example when a whole genus is
+unmeasured, and pigauto also uses the same set-aside values to choose its settings. So 95% is the target and not a
+promise (this is why we call the interval a nominal held-out diagnostic). The
+[interval results](validation-results.html#prediction-interval-results) show where it fell short. Each interval is for
+one cell, so it says nothing about a mean, a slope or the table as a whole.
 
 ### The `se` column
 
-For numeric traits, `se` is the standard deviation that the baseline model (the model without the
-network) gives to the cell. By default (`interval_method = "auto"`), the 95% interval
-of a gap is the filled value plus or minus 1.96 standard errors (for a logged trait this is done on the
-log scale, and the limits are then converted back). This covers numbers, counts, proportions, ordered
-states and the size of zero-heavy counts, and the widths differ between species.
+For numeric traits, `se` is the standard deviation that the baseline model (without the network) gives to the cell.
+By default the 95% interval of a gap is the filled value plus or minus 1.96 standard errors (on the log scale for a
+logged trait). With `gnn = TRUE` and one row per species, a trait to which the network gives weight uses, in place of 1.96,
+one factor for the trait that comes from errors on values left out. Groups of species are assumed to evolve at the same rate, so a group that varies more than the rest
+gets intervals that are too narrow (see [Check your own predictions](check-accuracy.html)). For a count with many
+zeros (`zi_count`), the interval describes the count given that it is not zero, and the chance of a non-zero count is
+in `result$prediction$probabilities`.
 
-With `gnn = TRUE`, this also holds for traits to which the network gives no weight. For a trait with weight and one row per species,
-the standard error is multiplied by a factor taken from errors on values left out, in place of 1.96.
-
-With several rows per species, each row gets its own interval too. One width for all gaps of a trait (conformal) remains
-in these cases:
-
-1. a trait with network weight and several rows per species or fewer than 20 values left out,
-2. a trait outside the joint model that has no valid standard error,
-3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
-4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` (deprecated) gave weight to
-   the trait mean, and
-5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
-
-With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
-
-`result$prediction$interval_method` says which rule each trait got. The `se` intervals assume that
-groups of species evolve at the same rate. A group that varies more than the rest gets intervals that
-are too narrow (see [Check your own predictions](check-accuracy.html)).
+`result$prediction$interval_method` says which rule each trait got.
+[How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration)
+lists the rules, and the cases where one width is used.
 
 <details>
 <summary>Four cases where the se column needs care</summary>
 
-- With several rows per species, the default gives numeric traits an SE for each row, if enough
-  species have several rows (see `?impute`). This also holds with the network, for a trait whose gate is 0. For a trait whose gate
-  is above 0, numeric `se` is `NA`, and the conformal interval is given.
-- For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
-  $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
-  class. Use it to rank cells, never in Rubin's rules.
-- For ordinal traits, `se` is the standard deviation of the class position, and gaps get a value above zero.
-  With several rows per species and `gnn = TRUE` it is `NA`, and the conformal interval is given.
+- With several rows per species, the default gives numeric traits an SE for each row, if enough species have several
+  rows (see `?impute`). This also holds with the network, for a trait whose gate is 0. For a trait whose gate is above
+  0, numeric `se` is `NA`, and the conformal interval is given.
+- For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is $\min(p, 1-p)$ for
+  binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a class.
+  Use it to rank cells, never in Rubin's rules.
+- For ordinal traits, `se` is the standard deviation of the class position, and gaps get a value above zero. With
+  several rows per species and `gnn = TRUE` it is `NA`, and the conformal interval is given.
 - Log and logit transformations are handled by the delta method (an approximation).
 
 </details>
 
 ### Uncertainty for a later analysis
 
-If you want to use the filled traits in a regression, one completed data set is not enough, because the regression would treat the
-filled values as measured. Multiple imputation fits the regression to several completed data sets and pools the results with
-Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the default draws of the joint model. The
-[long Markov chain](multiple-imputation.html#draw-methods-by-build) (`draws_method = "posterior"`, on request, for continuous traits)
-can be pooled too. Neither comes from the network, and this route is still
-experimental. `multi_impute()` also takes covariates, and several rows per species with the joint model for rows (see [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
-[which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
-missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
+One completed data set is not enough for a regression, because the regression would treat the filled values as
+measured. Use `multi_impute()` and Rubin's rules. Neither its default draws nor its long Markov chain comes from the
+network, and the route is experimental. Read
+[which imputations can be pooled](multiple-imputation.html#choose-a-route) first.
 
 ### Uncertainty in the tree
 

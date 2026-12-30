@@ -279,28 +279,16 @@ If you plan a regression, what to do depends on which column has the gaps.
 | a predictor only | Leaving out those species loses data, and it can bias the slope. *Multiple imputation* makes several completed data sets, fits your model to each and combines the results. |
 | both | Put the response and all predictors in the same table, and fill them together. |
 
-For multiple imputation, always keep the response in the table that you fill. Without it, the filled
-predictors know nothing about the relationship you want to estimate, and the slope tends to
-shrink towards zero.
-
-In pigauto this route is experimental. It fills all trait types and compositions, but we recommend pooling
-only when every trait is a measurement, a count or a proportion. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
-For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
-[which imputations can be pooled](multiple-imputation.html#choose-a-route).
+For multiple imputation, always keep the response in the table that you fill. Without it, the slope tends to shrink
+towards zero. This route is experimental: [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
 ## Which version do you need? {#which-version}
 
-Take version 0.14.0, which most of these tutorials need. Three need the newest code: [what to measure next](what-to-measure-next.html),
-[plots](visualisation.html) and the `growth_sim` example of [the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. It is on GitHub, and you
-install it with the `pak` package (`install.packages("pak")`, once):
-
-```r
-pak::pak("itchyshin/pigauto@v0.14.0")  # latest release
-pak::pak("itchyshin/pigauto")          # newest code
-```
-
-CRAN still has version 0.11.1, which uses older methods and gives other numbers. What changed is in the
-[changelog](https://itchyshin.github.io/pigauto/news/index.html).
+Take version 0.14.0, which most of these tutorials need
+([how to install it](getting-started.html#install-from-github)). Three need the newest code:
+[what to measure next](what-to-measure-next.html), [plots](visualisation.html) and the `growth_sim` example of
+[the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. CRAN still has version
+0.11.1, which uses older methods and gives other numbers ([changelog](https://itchyshin.github.io/pigauto/news/index.html)).
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
