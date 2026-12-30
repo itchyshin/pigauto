@@ -358,7 +358,3 @@ pull_worldclim_per_species <- function(species,
     check.names = FALSE)
   out
 }
-
-# Local fallback for %||% in case the file is used in isolation.
-# pigauto defines %||% elsewhere too; this shim is harmless.
-`%||%` <- function(a, b) if (is.null(a)) b else a

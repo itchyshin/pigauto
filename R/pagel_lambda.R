@@ -57,7 +57,7 @@
 #                         concentrated)
 #
 # Degenerate cases (n_obs < 10 or all-NLL non-finite) return a point
-# mass at lambda = 1 with entropy 0, matching the ml_lambda fallback.
+# mass at lambda = 1 with entropy 0, matching the ml_lambda_for_col() fallback.
 # @noRd
 bayes_lambda_for_col <- function(y, R, nugget = 1e-6,
                                    lambda_grid = seq(0.005, 0.995,

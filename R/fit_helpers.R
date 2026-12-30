@@ -30,6 +30,18 @@ make_covs_tensor <- function(t_MU, mask_ind, t_covariates) {
   torch::torch_cat(cov_parts, dim = 2L)
 }
 
+# The part of the blend that no weight changes: `fixed_cal`, or zeros without one.
+.fixed_part <- function(fixed_cal, mu_cal) {
+  if (is.null(fixed_cal)) return(matrix(0, nrow = nrow(mu_cal), ncol = ncol(mu_cal)))
+  if (!identical(dim(fixed_cal), dim(mu_cal))) {
+    stop(
+      "`fixed_cal` must have the same dimensions as `mu_cal`.",
+      call. = FALSE
+    )
+  }
+  fixed_cal
+}
+
 # ---------------------------------------------------------------------------
 # compute_corner_loss()
 # ---------------------------------------------------------------------------
@@ -93,17 +105,7 @@ compute_corner_loss <- function(
     return(Inf)
   }
   if (r_gnn == 0) delta_cal[rows, lc] <- 0
-  fixed_mat <- if (is.null(fixed_cal)) {
-    matrix(0, nrow = nrow(mu_cal), ncol = ncol(mu_cal))
-  } else {
-    if (!identical(dim(fixed_cal), dim(mu_cal))) {
-      stop(
-        "`fixed_cal` must have the same dimensions as `mu_cal`.",
-        call. = FALSE
-      )
-    }
-    fixed_cal
-  }
+  fixed_mat <- .fixed_part(fixed_cal, mu_cal)
   if (any(!is.finite(fixed_mat[rows, lc, drop = FALSE]))) return(Inf)
 
   # Per-column latent blend.  When safety_floor = TRUE the caller passes
@@ -944,17 +946,7 @@ compute_conformal_scores <- function(
     )
   }
 
-  fixed_mat <- if (is.null(fixed_cal)) {
-    matrix(0, nrow = n, ncol = p)
-  } else {
-    if (!identical(dim(fixed_cal), dim(mu_cal))) {
-      stop(
-        "`fixed_cal` must have the same dimensions as `mu_cal`.",
-        call. = FALSE
-      )
-    }
-    fixed_cal
-  }
+  fixed_mat <- .fixed_part(fixed_cal, mu_cal)
 
   if (!is.null(r_cal_bm) && !is.null(r_cal_gnn) && !is.null(r_cal_mean)) {
     w_bm <- as.numeric(r_cal_bm)

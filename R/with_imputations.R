@@ -286,7 +286,3 @@ print.pigauto_mi_fits <- function(x, ...) {
   invisible(x)
 }
 
-
-# Local null-coalesce so we don't require rlang at load time (rlang is
-# already in Imports for .data, but this keeps the file self-contained).
-`%||%` <- function(a, b) if (is.null(a)) b else a

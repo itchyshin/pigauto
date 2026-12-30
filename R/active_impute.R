@@ -88,15 +88,7 @@ bm_missing_cov <- function(y, R, nugget = 1e-6, target = NULL) {
   R_om  <- R[obs_idx, miss_idx, drop = FALSE]
   R_mm  <- R[miss_idx, miss_idx, drop = FALSE]
 
-  # Cholesky with nugget back-off (matches bm_impute_col)
-  L <- NULL
-  nug <- nugget
-  for (attempt in seq_len(6L)) {
-    R_oo_reg <- R_oo + diag(nug, n_o)
-    L <- tryCatch(chol(R_oo_reg), error = function(e) NULL)
-    if (!is.null(L)) break
-    nug <- nug * 2
-  }
+  L <- .chol_nugget(R_oo, nugget)   # as in bm_impute_col
   if (is.null(L)) {
     warning("bm_variance_reduction: Cholesky failed after nugget back-off; ",
             "returning zeros", call. = FALSE)

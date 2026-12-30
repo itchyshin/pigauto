@@ -37,10 +37,6 @@ row_theta_cpp <- function(plan, th, dims, score) {
     .Call(`_pigauto_row_theta_cpp`, plan, th, dims, score)
 }
 
-row_many_cpp <- function(plan, TH, dims) {
-    .Call(`_pigauto_row_many_cpp`, plan, TH, dims)
-}
-
 row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held, score) {
     .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held, score)
 }

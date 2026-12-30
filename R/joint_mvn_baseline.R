@@ -84,7 +84,7 @@ fit_joint_mvn_baseline <- function(data, tree, splits, graph = NULL,
   # Species names: use species_names if present (single-obs path), else rownames
   spp <- if (!is.null(data$species_names)) data$species_names else rownames(X)
 
-  # Identify BM-eligible columns — same rule as fit_baseline.R lines 107-128
+  # Identify BM-eligible columns — same rule as in fit_baseline()
   bm_cols <- integer(0)
   for (tm in trait_map) {
     if (tm$type %in% c("continuous", "count", "ordinal", "proportion",
@@ -100,7 +100,7 @@ fit_joint_mvn_baseline <- function(data, tree, splits, graph = NULL,
   X_bm <- X[, bm_cols, drop = FALSE]
 
   # Mask val/test cells before fitting (no leakage) — same linear-index approach
-  # as fit_baseline.R lines 93-95, but restricted to the BM-column subset.
+  # as fit_baseline(), but restricted to the BM-column subset.
   if (!is.null(splits)) {
     hold_idx <- c(splits$val_idx, splits$test_idx)
     # Decompose linear indices from full p-column space to BM-column space

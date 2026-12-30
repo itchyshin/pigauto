@@ -54,7 +54,7 @@ get_imputed_datasets <- function(mi) {
   mi$datasets
 }
 
-.describe_pigauto_result <- function(result) {
+.describe_pigauto_result <- function() {
   data.frame(
     role = c("completed", "prediction", "uncertainty", "conformal", "inference"),
     text = c("Completed data preserve observed cells and fill only modeled missing cells.",
@@ -129,7 +129,7 @@ summary.pigauto_result <- function(object, ...) {
                  counts = list(filled = filled, observed = observed,
                                unresolved = unresolved, not_modeled = not_modeled),
                  per_trait = data.frame(trait = names(per_trait), filled = unname(per_trait), stringsAsFactors = FALSE),
-                 output_roles = .describe_pigauto_result(object), evaluation = object$evaluation),
+                 output_roles = .describe_pigauto_result(), evaluation = object$evaluation),
             class = "summary_pigauto_result")
 }
 

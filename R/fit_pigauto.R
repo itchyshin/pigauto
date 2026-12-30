@@ -767,27 +767,9 @@ fit_pigauto <- function(
       )
       calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
-      # B2: phylo-signal override, identical to the GNN path.
-      if (length(gated_latent_cols) > 0L && !is.null(calibrated_gates_list)) {
-        if (isTRUE(safety_floor) && !is.null(mean_baseline_per_col)) {
-          calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 0
-          calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-          calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 1
-        } else {
-          warning(
-            "phylo_signal_gate triggered for ",
-            length(gated_latent_cols),
-            " latent column(s) but safety_floor = FALSE (or mean baseline ",
-            "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
-            "mean corner, which would become latent 0 at predict time.",
-            call. = FALSE
-          )
-          calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 1
-          calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-          calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 0
-        }
-        calibrated_gates <- calibrated_gates_list$r_cal_gnn
-      }
+      calibrated_gates_list <- .apply_phylo_gate(calibrated_gates_list, gated_latent_cols,
+                                                 safety_floor, mean_baseline_per_col)
+      calibrated_gates <- calibrated_gates_list$r_cal_gnn
 
       # Fold r_cal_gnn into r_cal_bm (contract "Semantics of gnn = FALSE"):
       # under gnn = FALSE the GNN corner IS the baseline, so any weight
@@ -909,35 +891,18 @@ fit_pigauto <- function(
     )
 
     return(.pigauto_add_probability_calibration(build_pigauto_fit(
+      data           = data,
+      gates          = calibrated_gates_list,
       model_state    = list(),
       model_config   = model_config,
       graph          = graph,
       baseline       = baseline,
       baseline_full  = baseline_full,
-      norm           = list(
-        means         = data$means,
-        sds           = data$sds,
-        log_transform = data$log_transform
-      ),
-      species_names  = data$species_names,
-      obs_species    = data$obs_species,
-      obs_to_species = data$obs_to_species,
-      X_scaled       = data$X_scaled,
-      n_species      = n_species,
-      n_obs          = n_obs,
-      multi_obs      = multi_obs,
-      trait_names    = data$trait_names,
-      latent_names   = data$latent_names,
-      trait_map      = trait_map,
       splits         = splits,
       history        = history,
       val_rmse       = val_rmse,
       test_rmse      = test_rmse,
       calibrated_gates = calibrated_gates,
-      r_cal      = calibrated_gates_list$r_cal_gnn,
-      r_cal_bm   = calibrated_gates_list$r_cal_bm,
-      r_cal_gnn  = calibrated_gates_list$r_cal_gnn,
-      r_cal_mean = calibrated_gates_list$r_cal_mean,
       mean_baseline_per_col  = mean_baseline_per_col,
       safety_floor           = safety_floor,
       phylo_signal_per_trait = phylo_signal_per_trait,
@@ -948,11 +913,7 @@ fit_pigauto <- function(
       conformal_method   = conformal_method,
       conformal_mondrian = conformal_mondrian,
       interval_method    = interval_method,
-      interval_requested = interval_requested,
-      covariates       = data$covariates,
-      cov_means        = data$cov_means,
-      cov_sds          = data$cov_sds,
-      cov_names        = data$cov_names
+      interval_requested = interval_requested
     ), calibrate_probabilities))
   }
 
@@ -1615,29 +1576,9 @@ fit_pigauto <- function(
     )
     calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
-    # B2: phylo-signal override. Mean corner (0,0,1) is only valid when
-    # safety_floor computed a real mean_baseline_per_col. Otherwise the
-    # predict fallback is latent 0 — force BM (1,0,0) instead.
-    if (length(gated_latent_cols) > 0L && !is.null(calibrated_gates_list)) {
-      if (isTRUE(safety_floor) && !is.null(mean_baseline_per_col)) {
-        calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 0
-        calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-        calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 1
-      } else {
-        warning(
-          "phylo_signal_gate triggered for ",
-          length(gated_latent_cols),
-          " latent column(s) but safety_floor = FALSE (or mean baseline ",
-          "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
-          "mean corner, which would become latent 0 at predict time.",
-          call. = FALSE
-        )
-        calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 1
-        calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-        calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 0
-      }
-      calibrated_gates <- calibrated_gates_list$r_cal_gnn
-    }
+    calibrated_gates_list <- .apply_phylo_gate(calibrated_gates_list, gated_latent_cols,
+                                               safety_floor, mean_baseline_per_col)
+    calibrated_gates <- calibrated_gates_list$r_cal_gnn
 
     # B3 (conformal): re-refine with the calibrated blend so residual
     # quantiles match the surface predict() delivers.
@@ -1943,45 +1884,18 @@ fit_pigauto <- function(
     .warn_curved(data, tree, baseline_full$joint_latent$lambda, calibrated_gates_list$r_cal_gnn)
   }
   fit <- .pigauto_add_probability_calibration(build_pigauto_fit(
+    data           = data,
+    gates          = calibrated_gates_list,
     model_state    = model_state_cpu,
     model_config   = model_config,
     graph          = graph,
     baseline       = baseline,
     baseline_full  = baseline_full,
-    norm           = list(
-      means         = data$means,
-      sds           = data$sds,
-      log_transform = data$log_transform
-    ),
-    species_names  = data$species_names,
-    obs_species    = data$obs_species,
-    obs_to_species = data$obs_to_species,
-    # Phase G' (2026-05-01): retain X_scaled so predict.pigauto_fit
-    # can recover original-units observed values for PMM
-    # (match_observed = "pmm").  The matrix is n_obs x p_latent with
-    # NA at originally-missing cells; PMM uses non-NA cells as the
-    # donor pool.  Adds ~8 * n_obs * p_latent bytes to the fit object;
-    # at AVONET full (n=10k, p~7) that's ~600 KB -- negligible.
-    X_scaled       = data$X_scaled,
-    n_species      = n_species,
-    n_obs          = n_obs,
-    multi_obs      = multi_obs,
-    trait_names    = data$trait_names,
-    latent_names   = data$latent_names,
-    trait_map      = trait_map,
     splits         = splits,
     history        = history,
     val_rmse         = if (is.finite(best_val)) best_val else NA_real_,
     test_rmse        = NA_real_,
     calibrated_gates = calibrated_gates,
-    r_cal      = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_gnn else NULL,
-    r_cal_bm   = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_bm  else NULL,
-    r_cal_gnn  = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_gnn else NULL,
-    r_cal_mean = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_mean else NULL,
     mean_baseline_per_col  = mean_baseline_per_col,
     safety_floor           = safety_floor,
     phylo_signal_per_trait = phylo_signal_per_trait,
@@ -1993,11 +1907,7 @@ fit_pigauto <- function(
     conformal_mondrian = conformal_mondrian,
     interval_method    = interval_method,
     interval_requested = interval_requested,
-    conformal_per_se   = conformal_per_se,
-    covariates       = data$covariates,
-    cov_means        = data$cov_means,
-    cov_sds          = data$cov_sds,
-    cov_names        = data$cov_names
+    conformal_per_se   = conformal_per_se
   ), calibrate_probabilities)
   if (!is.null(test_pred)) fit$test_rmse <- .pigauto_test_loss(test_pred, fit)
   fit
@@ -2161,18 +2071,15 @@ fit_pigauto <- function(
 # cannot drift apart. Not exported; a thin, side-effect-free `structure()`
 # wrapper -- see fit_pigauto()'s roxygen for what each slot means.
 build_pigauto_fit <- function(
-    model_state, model_config, graph, baseline, baseline_full,
-    norm, species_names, obs_species, obs_to_species, X_scaled,
-    n_species, n_obs, multi_obs, trait_names, latent_names, trait_map,
-    splits, history, val_rmse, test_rmse,
-    calibrated_gates, r_cal, r_cal_bm, r_cal_gnn, r_cal_mean,
+    data, gates, model_state, model_config, graph, baseline, baseline_full,
+    splits, history, val_rmse, test_rmse, calibrated_gates,
     mean_baseline_per_col, safety_floor,
     phylo_signal_per_trait, phylo_gate_triggered, phylo_signal_method,
     phylo_signal_threshold,
     conformal_scores, conformal_method, conformal_mondrian, interval_method,
-    interval_requested, covariates, cov_means, cov_sds, cov_names,
-    conformal_per_se = NULL
+    interval_requested, conformal_per_se = NULL
 ) {
+  n_obs <- nrow(data$X_scaled)
   structure(
     list(
       model_state    = model_state,
@@ -2180,26 +2087,29 @@ build_pigauto_fit <- function(
       graph          = graph,
       baseline       = baseline,
       baseline_full  = baseline_full,
-      norm           = norm,
-      species_names  = species_names,
-      obs_species    = obs_species,
-      obs_to_species = obs_to_species,
-      X_scaled       = X_scaled,
-      n_species      = n_species,
+      norm           = list(means = data$means, sds = data$sds,
+                            log_transform = data$log_transform),
+      species_names  = data$species_names,
+      obs_species    = data$obs_species,
+      obs_to_species = data$obs_to_species,
+      # X_scaled (n_obs x p_latent, NA where missing) is kept so that predict()
+      # can recover observed values for match_observed = "pmm".
+      X_scaled       = data$X_scaled,
+      n_species      = data$n_species %||% n_obs,
       n_obs          = n_obs,
-      multi_obs      = multi_obs,
-      trait_names    = trait_names,
-      latent_names   = latent_names,
-      trait_map      = trait_map,
+      multi_obs      = isTRUE(data$multi_obs),
+      trait_names    = data$trait_names,
+      latent_names   = data$latent_names,
+      trait_map      = data$trait_map,
       splits         = splits,
       history        = history,
       val_rmse         = val_rmse,
       test_rmse        = test_rmse,
       calibrated_gates = calibrated_gates,
-      r_cal      = r_cal,
-      r_cal_bm   = r_cal_bm,
-      r_cal_gnn  = r_cal_gnn,
-      r_cal_mean = r_cal_mean,
+      r_cal      = gates$r_cal_gnn,
+      r_cal_bm   = gates$r_cal_bm,
+      r_cal_gnn  = gates$r_cal_gnn,
+      r_cal_mean = gates$r_cal_mean,
       mean_baseline_per_col  = mean_baseline_per_col,
       safety_floor           = safety_floor,
       phylo_signal_per_trait = phylo_signal_per_trait,
@@ -2212,13 +2122,35 @@ build_pigauto_fit <- function(
       interval_method    = interval_method,
       interval_requested = interval_requested,
       conformal_per_se   = conformal_per_se,
-      covariates       = covariates,
-      cov_means        = cov_means,
-      cov_sds          = cov_sds,
-      cov_names        = cov_names
+      covariates       = data$covariates,
+      cov_means        = data$cov_means,
+      cov_sds          = data$cov_sds,
+      cov_names        = data$cov_names
     ),
     class = "pigauto_fit"
   )
+}
+
+# Sets the columns that failed the phylogenetic-signal check to the mean. The mean
+# corner (0, 0, 1) needs a mean from the safety floor; without one, predict() would
+# fill latent 0 there, so those columns keep the baseline (1, 0, 0).
+.apply_phylo_gate <- function(gates, cols, safety_floor, mean_baseline_per_col) {
+  if (!length(cols) || is.null(gates)) return(gates)
+  to_mean <- isTRUE(safety_floor) && !is.null(mean_baseline_per_col)
+  if (!to_mean) {
+    warning(
+      "phylo_signal_gate triggered for ",
+      length(cols),
+      " latent column(s) but safety_floor = FALSE (or mean baseline ",
+      "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
+      "mean corner, which would become latent 0 at predict time.",
+      call. = FALSE
+    )
+  }
+  gates$r_cal_bm[cols]   <- if (to_mean) 0 else 1
+  gates$r_cal_gnn[cols]  <- 0
+  gates$r_cal_mean[cols] <- if (to_mean) 1 else 0
+  gates
 }
 
 # ---------------------------------------------------------------------------

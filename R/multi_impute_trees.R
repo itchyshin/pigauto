@@ -566,20 +566,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
         imputed_mask <- res$imputed_mask
       }
 
-      if (is.null(pooled_mean)) {
-        pooled_mean <- completed_i
-        for (nm in trait_cols) {
-          if (is.numeric(completed_i[[nm]])) {
-            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
-          }
-        }
-      } else {
-        for (nm in trait_cols) {
-          if (is.numeric(completed_i[[nm]])) {
-            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
-          }
-        }
-      }
+      pooled_mean <- .add_completed(pooled_mean, completed_i, trait_cols, pooled_n)
       pooled_n <- pooled_n + 1L
     }
 
@@ -785,20 +772,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       # Pool from the user-facing completed data sets, not raw pred_t$imputed:
       # completed_i is already in input row order, preserves species_col and
       # observed cells, and represents each of the m_per_tree draws.
-      if (is.null(pooled_mean)) {
-        pooled_mean <- completed_i
-        for (nm in trait_cols) {
-          if (is.numeric(completed_i[[nm]])) {
-            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
-          }
-        }
-      } else {
-        for (nm in trait_cols) {
-          if (is.numeric(completed_i[[nm]])) {
-            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
-          }
-        }
-      }
+      pooled_mean <- .add_completed(pooled_mean, completed_i, trait_cols, pooled_n)
       pooled_n <- pooled_n + 1L
     }
 
@@ -923,4 +897,18 @@ print.pigauto_mi_trees <- function(x, ...) {
   same <- which(mean == x)
   new[same] <- mean[same]
   new
+}
+
+# The running mean of the numeric traits over completed data sets; `mean` holds `n`
+# of them. Other columns come from the first data set.
+.add_completed <- function(mean, completed, trait_cols, n) {
+  first <- is.null(mean)
+  if (first) mean <- completed
+  for (nm in trait_cols) {
+    if (is.numeric(completed[[nm]])) {
+      mean[[nm]] <- if (first) as.numeric(completed[[nm]]) else
+        .add_to_mean(mean[[nm]], as.numeric(completed[[nm]]), n)
+    }
+  }
+  mean
 }
