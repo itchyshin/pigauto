@@ -546,8 +546,15 @@ given the other traits and one given the other traits and the tree.
 
 No method came near 90% with 300 birds, because close relatives often differ in diet or lifestyle. To get more reliable classes, keep only those
 that pigauto is sure of. With scattered gaps, the classes given a probability above 0.9 were right in 95% to 99% of cases; they were 16% to 25% of the
-gaps with 300 birds, and about 60% with all birds. Do not use this rule where a whole group is missing from a small table: such
-sure classes were rare there (4% to 9% of the gaps) and often wrong.
+gaps with 300 birds, and about 60% with all birds.
+
+**Do not trust a high probability when a whole group has no measured class.** In the table of 300 birds, we hid the diets of whole groups 60 times. When the diets of all 12
+hummingbirds were hidden, pigauto gave 64% of them a probability above 0.9 of being a carnivore, the class that includes insect eaters. They are tiny and live in the air, like insect-eating
+birds, but they drink nectar, and no measured relative could show this. For all other birds, the classes above 0.9 were right in 39 of 40 cases. So measure at least one species in each group
+([which one helps most](what-to-measure-next.html)).
+
+We also tried neural networks, a regression on the traits and the tree, another program (missForest), and combinations of these with pigauto. None was clearly
+better than pigauto ([script and results](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140)).
 
 <details id="are-the-probabilities-honest">
 <summary>Are the class probabilities honest?</summary>

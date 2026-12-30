@@ -1,0 +1,5 @@
+r<-lapply(list.files("racc-mc",full.names=TRUE),readRDS)
+bad<-sapply(r,function(x) !is.null(x$err)); cat("done",length(r),"errors",sum(bad),"\n"); if(any(bad)) print(r[[which(bad)[1]]])
+m<-do.call(rbind,lapply(r[!bad],function(x) data.frame(seed=x$job$i,t=x$job$t,p=x$job$p,acc=x$acc["acc"],min=x$min)))
+pig<-do.call(rbind,lapply(c("racc-out-small-0.1","racc-out-small-0.1-groups"),function(d) do.call(rbind,lapply(list.files(d,full.names=TRUE),function(f){x<-readRDS(f); if(!is.null(x$err)) return(NULL); data.frame(seed=x$seed,t=x$trait,p=x$pattern,pig=unname(x$acc["pigauto"]))}))))
+pig<-unique(pig); j<-merge(m,pig,by=c("seed","t","p")); for(s in split(j,list(j$t,j$p),drop=TRUE)) cat(s$t[1],s$p[1],"sets",nrow(s),"mcmc",round(100*mean(s$acc),1),"pigauto",round(100*mean(s$pig),1),"diff",round(100*mean(s$acc-s$pig),1),"mcse",round(100*sd(s$acc-s$pig)/sqrt(nrow(s)),1),"min",round(mean(s$min),1),"\n")
