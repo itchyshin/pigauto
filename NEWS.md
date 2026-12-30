@@ -1,5 +1,18 @@
 # pigauto 0.14.0.9000 (development version)
 
+## `multi_impute_trees()` can fit several trees side by side
+
+- With `threads` above 1, `multi_impute_trees()` (with its default draws) now fits several trees at once, each in its
+  own forked R process. It used to run one tree after the other. In one run each on a busy Linux server,
+  50 trees of 300 birds took 465 seconds with 1 thread, 120 with 4 and 63 with 8. 20 trees of 2,000 species with
+  4 mixed traits took 273, 74 and 42 seconds. Peak memory rose from about 0.25 to 0.8 and 1.5 GB for the birds,
+  and from 0.4 to 1.3 and 2.2 GB for the larger table.
+- With the same `seed`, the results are the same as with 1 thread, apart from the recorded run times. With
+  `seed = NULL` they are not, because one seed for the trees is then drawn from the current random-number stream.
+- Each process holds its own fit, so memory grows with the number of processes.
+- Without `threads` (and without `options(pigauto.threads = )`), and on Windows, in RStudio, with Apple's matrix
+  library or once torch is loaded, the trees run one after the other as before.
+
 ## `multi_impute()` can use more cores
 
 - With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables of more than 100 species with yes/no,

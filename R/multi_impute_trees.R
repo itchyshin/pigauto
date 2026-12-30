@@ -32,6 +32,19 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
+#'
+#'   With the default draws and a number above 1 (here or in `options(pigauto.threads = )`), several trees are
+#'   fitted side by side, each in its own forked R process with 1 thread. No more processes run at once than
+#'   `threads`, the number of trees or what this R process may use. With `NULL` and no option the trees run one
+#'   after the other, because each process holds its own fit: plan for memory to grow with the number of processes.
+#'
+#'   Trees also run one after the other on Windows, in RStudio, with `options(parallelly.fork.enable = FALSE)`,
+#'   with Apple's matrix library, inside a forked process, and once torch has been loaded in the session (for
+#'   example after a fit with `gnn = TRUE`). Restart R to run trees side by side again.
+#'
+#'   With the same `seed`, trees side by side give the same results as `threads = 1`, apart from the recorded run
+#'   times. With `seed = NULL`, side by side draws one seed from the current random-number stream and uses it as
+#'   above, so the data sets then differ from those of a run with 1 thread.
 #' @param profile_precision `"default"` or `"fast"`, for the default draws only: how the variances and covariances are drawn in tables
 #'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 for 11 traits). `"fast"` takes 100 to 250, for a first look: in our tests with 11 traits it
@@ -347,7 +360,8 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute_trees", impute, fit_pigauto)
   force(traits)
-  .local_threads(threads)
+  asked <- threads %||% getOption("pigauto.threads")
+  budget <- .local_threads(threads)
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
@@ -424,7 +438,8 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
            multi_proportion_groups = multi_proportion_groups, log_transform = log_transform,
            covariates = covariates, gnn = gnn),
       if (!missing(missing_frac)) list(missing_frac = missing_frac), if (epochs_given) list(epochs = epochs), list(...)),
-      trees, m_per_tree, seed, verbose, not_used))
+      trees, m_per_tree, seed, verbose, not_used,
+      at_once = if (is.null(asked)) 1L else min(budget, length(trees))))
   }
 
   # Warn when a tree-sensitivity summary is based on very few datasets.
@@ -481,7 +496,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
 # multi_impute() on each tree (draws_method = "joint"). `args`: its other arguments.
 # Each data set holds one tree and one draw of all gaps given that tree, so together they carry the uncertainty
 # of both, and Rubin's rules apply (Nakagawa & de Villemereuil 2019).
-.run_joint_trees <- function(args, trees, m_per_tree, seed, verbose, not_used = NULL) {
+.run_joint_trees <- function(args, trees, m_per_tree, seed, verbose, not_used = NULL, at_once = 1L) {
   n <- length(trees); traits <- args$traits
   if (length(not_used)) {
     message("Not used with draws_method = \"joint\", which fits the joint model on each tree: ", paste(not_used, collapse = ", "), ".")
@@ -491,24 +506,48 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
     message = function(m) if (inherits(m, "pigauto_step")) NULL else if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
     warning = function(w) if (conditionMessage(w) %in% said) invokeRestart("muffleWarning") else said <<- c(said, conditionMessage(w)))
   datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL; empty <- integer(0); last <- NULL
-  .say_step(paste0("Fitting the joint model on each of ", n, " trees."), verbose)
+  if (at_once > 1L && !.can_fork()) at_once <- 1L
+  # (forked processes cannot take turns on one random stream: each tree needs a seed)
+  if (at_once > 1L && is.null(seed)) seed <- sample.int(1e8L, 1L)
+  .say_step(paste0("Fitting the joint model on each of ", n, " trees", if (at_once > 1L) paste0(", ", at_once, " at a time"), "."), verbose)
   tick <- .progress_bar(n, "Trees", verbose)
   # (until the first tree is done there is no time left to give)
-  .local_steps(verbose, label = paste("tree 1 of", n), hold = TRUE)
-  for (t in seq_len(n)) {
+  .local_steps(verbose, label = if (at_once > 1L) "the first trees" else paste("tree 1 of", n), hold = TRUE)
+  fit_tree <- function(t) {
     # (multi_impute() makes two or more data sets; the fit takes the time, not the draws)
-    one <- tryCatch(once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
-                                                            draws_method = "joint", verbose = verbose && t == 1L)))),
+    one <- tryCatch(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
+                                                       draws_method = "joint", verbose = verbose && t == 1L))),
                     pigauto_no_gaps = function(e) e)
+    if (inherits(one, "pigauto_no_gaps")) return(one)
+    list(datasets = one$datasets[seq_len(m_per_tree)], imputed_mask = one$imputed_mask, data = one$data,
+         posterior = one$posterior[setdiff(names(one$posterior), c("cell_interval", "cell_probability"))])
+  }
+  add <- function(t, one) {
     if (inherits(one, "pigauto_no_gaps")) {   # (the species with gaps are not in this tree: its data sets keep them)
-      empty <- c(empty, t); datasets <- c(datasets, rep(list(NULL), m_per_tree)); tick(t); next
+      empty <<- c(empty, t); datasets <<- c(datasets, rep(list(NULL), m_per_tree)); return(invisible())
     }
-    datasets <- c(datasets, one$datasets[seq_len(m_per_tree)])
-    posterior[[t]] <- one$posterior[setdiff(names(one$posterior), c("cell_interval", "cell_probability"))]
-    mask <- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
-    if (is.null(data)) data <- one$data
-    last <- one
-    tick(t); .steps$on <- FALSE
+    datasets <<- c(datasets, one$datasets)
+    posterior[[t]] <<- one$posterior
+    mask <<- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
+    if (is.null(data)) data <<- one$data
+    last <<- one
+  }
+  if (at_once > 1L) {
+    .run_forked(n, at_once,
+                job = function(t) .keep_said(fit_tree(t)),
+                done = function(t, got) {
+                  for (cnd in got$said) once(if (inherits(cnd, "warning")) warning(cnd) else message(cnd))
+                  for (key in got$warned) assign(key, TRUE, envir = .said)
+                  if (inherits(got$value, "error") && !inherits(got$value, "pigauto_no_gaps")) stop(got$value)
+                  add(t, got$value)
+                },
+                finished = function(count) { tick(count); .steps$on <- FALSE },
+                waiting = function() .still_running())
+  } else {
+    for (t in seq_len(n)) {
+      add(t, once(fit_tree(t)))
+      tick(t); .steps$on <- FALSE
+    }
   }
   if (length(empty)) {
     if (is.null(last)) stop("multi_impute_trees(): no missing cells to impute; every trait cell of the species in the trees is observed.", call. = FALSE)

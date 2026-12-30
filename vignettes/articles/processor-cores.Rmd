@@ -140,10 +140,27 @@ threads, however many you ask for. For how long large tables take and how much m
 [Large trees](large-tree-imputation.html). More threads do not lower the memory needed: in our
 tests the peak was about the same with 1 to 8 threads.
 
+## Several trees side by side {#trees}
+
+With `threads` above 1, `multi_impute_trees()` (with its default draws) fits that many trees at the same
+time, each in its own forked R process with 1 thread. It never runs more than there are trees or than this R
+process may use. With the same `seed` the results are the same as with `threads = 1`, apart from the recorded
+run times.
+
+```{r trees, eval=FALSE}
+draws <- multi_impute_trees(traits, trees, seed = 1, threads = 4)
+```
+
+Each process holds its own fit, so memory grows with the number of processes. If the memory runs out, use
+fewer threads. If you leave `threads` out and have not set the option, the trees run one after the other.
+
+They also run one after the other on Windows, in RStudio, with Apple's matrix library, inside a forked
+process, and once torch has been loaded in the session (for example after a fit with `gnn = TRUE`). To run
+trees side by side on Linux or macOS, start a new R session and run your script with `Rscript`.
+
 ## Several R processes at once {#several-processes}
 
-pigauto starts no extra R processes, and it cannot see the ones that you start. So do the sum
-yourself:
+pigauto cannot see the R processes that you start. So do the sum yourself:
 
 - **cores in use** = number of processes × threads in each;
 - **memory in use** = number of processes × memory of one run.
@@ -194,11 +211,11 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 
 - **It is not a hard limit.** It is a request to the libraries, and a run can briefly use more. If
   you must not go above a number, ask your scheduler or system administrator to limit the job.
-- **It does not run your analyses side by side.** Trees still run one after
-  the other. Only some steps inside a call use the threads together, such as the draws and short chains of
-  `multi_impute()`.
+- **It does not run your analyses side by side**, with one exception. `multi_impute_trees()` with its default
+  draws fits several [trees side by side](#trees). Otherwise only some steps inside a call use the threads together,
+  such as the draws and short chains of `multi_impute()`.
 - **It does not lower memory.**
-- **It does not reach other processes**, such as ones that your own model function starts.
+- **It does not reach processes that your own code starts**, such as ones in your own model function.
 - **It does not control a graphics card.**
 - **With the neural network, it can change the results.** Without the network (the default), filled
   values do not depend on the number of threads, apart from tiny rounding differences. With
