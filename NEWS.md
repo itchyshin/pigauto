@@ -5,7 +5,7 @@
 - With `gnn = TRUE`, all networks of a fit are now trained together in one compiled torch function. On one processor core, 300 species with two
   traits took 3 seconds in place of about 30 to 45, and 100 species with five rows each 11 seconds in place of almost 2 minutes. Large trees gain most from an NVIDIA graphics
   card: 10,000 species took 65 seconds on one core and 7 seconds on the card.
-- The model and its accuracy are the same. In 3,060 simulated tables filled with the old and the new code, the error was on average the same to
+- The model and its accuracy are the same. In 3,660 simulated tables filled with the old and the new code, the error was on average the same to
   within 0.1%. The random numbers are drawn in another way, so with the same `seed` the filled values differ from those of 0.14.0
   where the network has weight.
 - If the compiled code does not run on a computer, pigauto trains in R as before and says so with `verbose = TRUE`.

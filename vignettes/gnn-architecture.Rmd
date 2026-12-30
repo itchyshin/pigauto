@@ -202,7 +202,7 @@ one fit on one computer. Most are single runs:
 
 A graphics card (NVIDIA RTX PRO 6000 here) pays off for large trees. For a few hundred species one core is as good.
 
-The accuracy did not change. We filled 3,060 of the tables on this page again with the new code, and the error was on average the same to within 0.1%.
+The accuracy did not change. We filled 3,660 of the tables on this page again with the new code, and the error was on average the same to within 0.1%.
 
 Does it help to average several networks? Hardly. With `gnn_fits = 5` the error was at most 3% lower than with one network, and the fit took nearly five
 times as long. The gain was largest with 100 species and gaps that depend on the other trait, where more of the tables then got a network with weight (99% in place of 84%).
