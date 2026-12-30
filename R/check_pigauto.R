@@ -299,7 +299,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                                   examples = utils::head(repeated, 8L), max = if (length(ids)) max(tabulate(match(ids, unique(ids)))) else 0L))
   if (!is.null(species_col) && length(repeated)) messages <- .check_pigauto_add(messages, "info", "repeated_species_rows", species_col,
                                                                                    sprintf("%d species have more than one row (%s). `species_col` supports this, in impute() and in multi_impute().",
-                                                                                           length(repeated), paste(utils::head(repeated, 3L), collapse = ", ")),
+                                                                                           length(repeated), .first_names(repeated)),
                                                                                    "Nothing to fix if the rows are separate measurements. Remove accidental duplicates.")
   branch_status <- if (is.null(edge_length) || length(edge_length) != nrow(edge %||% matrix(, 0, 2)) ||
                        any(!is.finite(edge_length)) || any(edge_length < 0) || all(edge_length == 0)) "error" else if (any(edge_length == 0)) "warning" else "ok"
@@ -606,11 +606,12 @@ print.pigauto_check <- function(x, ...) {
                 species$repeated$count, species$repeated$max))
   }
   if (is.data.frame(x$traits) && nrow(x$traits)) {
-    cat("  Missing values by trait (matched rows):\n")
-    cat(sprintf("    %s: %d of %d\n", x$traits$trait, x$traits$n_missing,
-                x$traits$n_matched_rows), sep = "")
+    cat("  Missing values by trait (matched rows), and the type of each trait:\n")
+    cat(sprintf("    %s: %d of %d (%s)\n", x$traits$trait, x$traits$n_missing,
+                x$traits$n_matched_rows, x$traits$type), sep = "")
   }
   if (!is.null(x$compute)) .print_compute(x$compute)
+  cat("  Checked: species names, the tree and its branch lengths, the type and values of each trait.\n")
   if (nrow(x$messages)) {
     # Errors first, then warnings, then blocked log-transformations and
     # traits with few measured values, which are easy to miss. All of these but the warnings are always shown.

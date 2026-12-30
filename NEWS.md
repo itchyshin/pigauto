@@ -9,6 +9,10 @@
 - Fits take longer in tables with many traits: up to about three times as long as with the old network for 1,000 species.
 - `fit$model_config$net_reads` shows which columns each network reads. With several rows per species nothing changed.
 
+## `check_pigauto()` prints more
+
+- The printed check now shows the type of each trait, says what was checked, and names up to five species with several rows (and how many more there are).
+
 ## The neural network is about ten times as fast for small tables
 
 - With `gnn = TRUE`, all networks of a fit are now trained together in one compiled torch function. On one processor core, 300 species with two

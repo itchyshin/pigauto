@@ -57,7 +57,9 @@ To choose its settings, and to see how wrong it is, pigauto needs some measured 
 that are held back, so `make_missing_splits()` hides 20% of the measured values. About a
 quarter of these hidden values become validation cells, which pigauto uses for its settings and
 intervals, and the rest are test cells, which we keep for scoring. Traits with
-several latent columns are hidden as a whole.
+several latent columns are hidden as a whole. The hidden cells are drawn at random from all measured cells of the table, not
+separately for each trait, so a trait with many measured values loses more of them. The *split* is this division of the measured
+values into training, validation and test cells.
 
 ```{r splits}
 spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.20,

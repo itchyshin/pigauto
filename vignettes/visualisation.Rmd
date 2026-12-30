@@ -88,8 +88,12 @@ knitr::kable(data.frame(
 ```
 
 We hid eight values for each trait, so the rows are equal here. For a table with
-many traits, `plot_missingness(x, "summary")` draws the shares as bars, with the number of
+many traits, the same shares are easier to compare as bars, with the number of
 gaps above each bar.
+
+```{r missingness-bars, fig.height=6, fig.width=7, fig.alt="One bar for each trait, with the share of missing values as its height. The four bars are equal, and the number 8 stands above each."}
+invisible(plot_missingness(x, "summary"))
+```
 
 ### Are two traits missing together?
 
@@ -108,8 +112,12 @@ both_missing <- crossprod(missing_cells)
 Of the `r both_missing["Mass", "Mass"]` birds without a body mass,
 `r both_missing["Mass", "Wing_mm"]` also lack a wing length. For the other
 `r both_missing["Mass", "Mass"] - both_missing["Mass", "Wing_mm"]`, wing length can
-help. `plot_missingness(x, "co_missing")` prints the same counts on a shaded grid. The darkest
+help. For many traits, you can draw the same counts on a shaded grid. The darkest
 shade is the largest count.
+
+```{r co-missing-grid, fig.height=6.5, fig.width=8, fig.alt="Grid of four traits by four traits, shaded by the number of birds that lack both, with the count printed in each cell. The counts are those of the table above."}
+invisible(plot_missingness(x, "co_missing"))
+```
 
 ### Where in the tree are the gaps?
 
