@@ -41,6 +41,7 @@ We timed 100,000 species (one run each, 50 completed data sets, on a server that
 | Two numbers | `multi_impute()` | 57 s | 28 s | 28 s |
 | One number, one yes/no trait | `impute()` | 26 s | 41 s | not run |
 | One number, one yes/no trait | `multi_impute()` | 311 s | 154 s | not run |
+| Two numbers, one count, one three-class trait | `multi_impute()` | 1,408 s | 690 s | 665 s |
 
 With 11 traits, `multi_impute()` took 61 s with 1 thread and 24 s with 4 for 1,000 species. For 5,000 species it took
 593 s with 1, 350 s with 4 and 341 s with 8. With 300 species and 4 mixed traits it took 3.4 s with 1 and 2.2 s with 4.
