@@ -38,7 +38,7 @@ network can learn a curve.
 | One trait follows a curve in another (`impute()` warns when it finds one) | Error 21% to 56% lower with 100 to 10,000 species | Try it, and compare |
 | A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
 | Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
-| One trait follows a curve, among many traits | Error 12% to 30% lower with 16 traits (300 or 1,000 species), and 2% to 7% lower when half of the traits follow curves, because those already tell the default model about each other. From the development version on | Try it, and compare. pigauto itself leaves out the traits that do not help |
+| One trait follows a curve, among many traits | Error 12% to 30% lower with 16 traits (300 or 1,000 species), and 2% to 7% lower when half of the traits follow curves. From the development version on | Try it, and compare. pigauto itself leaves out the traits that do not help |
 | Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 20 seconds in place of 0.2 to 10 | Leave it off |
 
 ## An example where the network helps {#example-covariates}
