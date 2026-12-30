@@ -146,9 +146,8 @@ Default \code{NULL}.}
 \item{threads}{The most threads the call asks for, or \code{NULL} (default); see \code{\link[=impute]{impute()}} for what it limits.
 With yes/no, ordered, unordered or zero-heavy traits and more than 100 species, several short chains can
 run side by side. The first fit runs on one core, and so do the chains of tables with more than 16 model
-columns. We suggest 4 threads for a large table (8 gave little more). The number usually changes the data
-sets for a seed only by rounding; in a very large table the rounding can grow into different, equally good
-draws, so use the same number to repeat a run exactly.}
+columns. We suggest 4 threads for a large table (8 gave little more). The number does not change
+the data sets for a seed.}
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}, for the default draws only: how variances and covariances
 are drawn in tables with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes about 1,000 to

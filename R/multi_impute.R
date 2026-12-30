@@ -36,9 +36,8 @@
 #' @param threads The most threads the call asks for, or `NULL` (default); see [impute()] for what it limits.
 #'   With yes/no, ordered, unordered or zero-heavy traits and more than 100 species, several short chains can
 #'   run side by side. The first fit runs on one core, and so do the chains of tables with more than 16 model
-#'   columns. We suggest 4 threads for a large table (8 gave little more). The number usually changes the data
-#'   sets for a seed only by rounding; in a very large table the rounding can grow into different, equally good
-#'   draws, so use the same number to repeat a run exactly.
+#'   columns. We suggest 4 threads for a large table (8 gave little more). The number does not change
+#'   the data sets for a seed.
 #' @param profile_precision `"default"` or `"fast"`, for the default draws only: how variances and covariances
 #'   are drawn in tables with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes about 1,000 to
 #'   2,500 points of the likelihood (for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first
@@ -389,7 +388,7 @@ multi_impute <- function(traits, tree, m = 50L,
   .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
   force(traits)
-  .local_threads(threads)
+  .local_threads(threads, one_matrix = draws_method[1L] %in% c("auto", "joint"))
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).

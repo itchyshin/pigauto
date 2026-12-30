@@ -81,9 +81,9 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
   core, and so do the chains of tables with more than 16 model columns (an unordered trait with K classes takes K - 1).
   `impute()` is unchanged. The two tables of 50,000 species and 11 mixed traits below, which took 36 and 67 minutes with 0.14.0,
   took 12 and 32 minutes with 4 threads. A third, harder one took 131 minutes; on one core it was not finished after 3 hours, when we stopped it.
-- For a seed, the number of threads changes the data sets only by rounding in most tables (we tested 1, 4 and 8). In two
-  hard tables of 50,000 species the rounding grew into different draws. They were equally good: a pooled
-  slope and its standard error agreed to within 1% of that standard error. For exactly the same data sets, use the same `threads`.
+- For a seed, the number of threads no longer changes the data sets of the default draws. `multi_impute()` now keeps the matrix library on one thread, because
+  its rounding with more threads could grow into different draws (at 5,000 species with mixed traits it did). This cost no time in our tests:
+  the gain comes from the chains. We compared 1 and 4 threads on seven kinds of table, on Linux.
 - Tables with yes/no traits or classes give slightly different data sets from 0.14.0 at the same seed, because points computed side by side start
   from other earlier values. Tables with numbers only give the same draws.
 
