@@ -1,4 +1,4 @@
-#' Fit a downstream model on every imputed dataset
+#' Fit a downstream model on every completed data set
 #'
 #' Apply a user-supplied model-fitting function `.f` to each of the `M`
 #' complete datasets stored in an analysis-aware MI object and return the list

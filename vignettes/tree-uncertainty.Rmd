@@ -151,7 +151,7 @@ df$Mass[target_rows] <- NA_real_
 
 ### Predict them on every tree
 
-Run `impute()` once for each tree. This gives one completed table per tree (to try it quickly, use
+Run `impute()` once for each tree. This gives one completed data set per tree (to try it quickly, use
 `trees300[1:5]`). Expect many warnings, which we explain after the code.
 
 ```{r canonical-predict, eval = FALSE}
@@ -269,7 +269,7 @@ ggplot(ticks, aes(percent, bird)) +
 ## Step 2: refit your analysis on the same tree
 
 Now we come to what you probably care about, that is, whether the slope of log wing length on
-log body mass depends on the tree. For each completed table, we pick the tree that filled it and use
+log body mass depends on the tree. For each completed data set, we pick the tree that filled it and use
 that tree in the regression.
 
 ```{r refit-same-tree, eval = FALSE}

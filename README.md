@@ -345,7 +345,7 @@ lists everything else.
 
 ## Before you analyse filled values
 
-A filled value is a prediction. If you fit a regression to one filled data set as
+A filled value is a prediction. If you fit a regression to one completed data set as
 if every value had been measured, your confidence intervals can be too narrow
 and your estimates biased.
 

@@ -210,3 +210,13 @@ class(trees) <- "multiPhylo"
 
 Then give `traits` and `trees` to `multi_impute_trees()`, with
 `species_col = "species"` ([does my tree matter?](tree-uncertainty.html)).
+
+## Where to go next
+
+Next, [fill your own table and write it up](table-to-methods.html), which starts from two files and
+ends with a Methods paragraph.
+
+Other choices:
+
+- [Fill one missing value step by step](getting-started.html).
+- [Fix a result that looks wrong](common-pitfalls.html).

@@ -1,4 +1,4 @@
-#' Pool downstream model fits across multiple imputations (Rubin's rules)
+#' Pool downstream model fits across completed data sets (Rubin's rules)
 #'
 #' Combine regression coefficients from `M` model fits (one per imputed
 #' dataset) into a single pooled table using Rubin's rules. The pooled

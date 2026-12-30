@@ -68,7 +68,7 @@ as exploratory.
 
 ### A regression pooled over several completed data sets
 
-A regression on one filled table treats every guess as a measurement, which is why we pool
+A regression on one completed data set treats every guess as a measurement, which is why we pool
 (i.e., combine the fits to several completed data sets into one estimate). The data sets hold
 plausible values drawn from a model of your traits and tree, by default the joint model
 that `impute()` uses. It has been tested mainly in simulations from its own model

@@ -346,7 +346,7 @@ score.
 
 ## Use the filled traits in a later analysis
 
-If you put one completed table into a regression, the filled values count as
+If you put one completed data set into a regression, the filled values count as
 if you had measured them, and your standard errors are usually too small. Multiple
 imputation is the usual answer: draw several completed data sets, fit the model
 to each, and combine the results with Rubin's rules.
@@ -360,7 +360,7 @@ several rows per species ([repeated measurements](https://itchyshin.github.io/pi
 The `"mc_dropout"` and `"conformal"` draws are deprecated and will be removed in the next version. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
-### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
+## Older versions {#experimental-analysis-aware-multiple-imputation}
 
 `multi_impute_analysis()` is deprecated and will be removed in the next version. It filled one continuous
 predictor for a regression that you named, without the tree. Use `multi_impute()`, which needs a tree.

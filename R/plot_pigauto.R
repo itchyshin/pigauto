@@ -55,7 +55,7 @@ plot_history_gg <- function(x, ...) {
 }
 
 
-#' Plot predictions and uncertainty displays for imputed trait values
+#' Plot predictions and uncertainty displays for filled values
 #'
 #' @description
 #' For continuous, count, proportion and ordinal traits, and for zero-inflated

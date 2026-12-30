@@ -1,4 +1,4 @@
-#' Extract completed trait data
+#' Get the completed data set
 #'
 #' @param result A `pigauto_result`.
 #' @return The input-shaped data frame returned by [impute()], with observed
@@ -16,7 +16,7 @@ completed_data <- function(result) {
   result$completed
 }
 
-#' Extract the imputed datasets from a multiple-imputation object
+#' Get the completed data sets from multiple imputation
 #'
 #' Returns the list of completed datasets stored in a multiple-imputation
 #' object, equivalent to `mi$datasets`.

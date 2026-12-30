@@ -35,7 +35,7 @@ For a table with one row per species, all of these must be true. The [full list]
   plausible given your data, the tree and the model. `multi_impute()` makes completed data sets of this kind by default. The model must have
   [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
-- Every trait in the imputed table is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
+- Every trait in the table that you filled is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
   [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
   [completed data sets for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome, and

@@ -98,7 +98,7 @@ Pool your fits only if all of the following hold.
   below then fails for every completed data set. Take them out before you impute, with
   `traits <- traits[rownames(traits) %in% tree300$tip.label, ]` (with your own tree in place of `tree300`).
 - Each trait has at least three measured values that are not all the same, and the table has at least one gap.
-- Your analysis uses only traits that were in the imputed table (and `covariates` that you gave to
+- Your analysis uses only traits that were in the table that you filled (and `covariates` that you gave to
   `multi_impute()`), including the outcome, and it is linear in them on the scale used for imputation (`log1p()` for counts, `qlogis()`
   for proportions, and for positive continuous traits `log()`). Squared
   terms, interactions and variables added later fall outside this route.
@@ -622,15 +622,14 @@ because it ignores the uncertainty in the means themselves.
 `impute()` gives numeric traits a standard deviation for each row, if enough species have
 several rows.
 
-<details id="one-incomplete-predictor-and-no-phylogeny">
-<summary>One incomplete predictor and no phylogeny</summary>
+The prediction *intervals* from `impute()` are a different output, and you can still use
+them for single missing values. Their coverage can fall below 95%, for example in small
+trees or when a whole *clade* (a group of relatives) that lacks data evolved much faster than the rest
+(numbers in [`?impute`](../reference/impute.html)).
 
-`multi_impute_analysis()` is a separate route, deprecated and to be removed in the next version. It filled one
-continuous predictor for `lm`, logistic `glm` or `lmer` with one random intercept, without the tree. None of its results in our
-October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
-Use `multi_impute()`, which needs a tree, or for data with no tree a general package such as `smcfcs` or `jomo`.
+## Older versions {#older-versions}
 
-</details>
+Scripts written for earlier versions may use these. Both are deprecated.
 
 ### Conformal and MC-dropout draws {#older-scripts}
 
@@ -641,10 +640,12 @@ conformal draws held the true slope in only 0 to 17% of data sets.
 `with_imputations()` therefore refuses both. `pool_mi()` cannot recognise them if you fit the models in your own loop: it
 warns that it cannot check where the fits came from, and pools them anyway. If you see that warning, stop.
 
-The prediction *intervals* from `impute()` are a different output, and you can still use
-them for single missing values. Their coverage can fall below 95%, for example in small
-trees or when a whole *clade* (a group of relatives) that lacks data evolved much faster than the rest
-(numbers in [`?impute`](../reference/impute.html)).
+### One incomplete predictor and no tree {#one-incomplete-predictor-and-no-phylogeny}
+
+`multi_impute_analysis()` is a separate route, deprecated and to be removed in the next version. It filled one
+continuous predictor for `lm`, logistic `glm` or `lmer` with one random intercept, without the tree. None of its results in our
+October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
+Use `multi_impute()`, which needs a tree, or for data with no tree a general package such as `smcfcs` or `jomo`.
 
 ## Where to go next
 

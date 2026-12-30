@@ -9,6 +9,4 @@ cat("\nCOVER n x gaps\n"); print(sapply(levels(C$g),function(g) sapply(c(100,300
 cat("\nCOVER trait x gaps\n"); print(sapply(levels(C$g),function(g) sapply(split(C[C$g==g,],C$trait[C$g==g]),k)),quote=FALSE)
 cat("\nCOVER lambda x gaps\n"); print(sapply(levels(C$g),function(g) sapply(split(C[C$g==g,],C$lambda[C$g==g]),k)),quote=FALSE)
 S<-aggregate(cbind(cover*hidden,hidden)~trait+gaps+n+lambda,C,sum); S$c<-100*S$V1/S$hidden; cat("\nrange of setting x trait\n"); print(summary(S$c)); print(S[order(S$c),][1:12,]); print(aggregate(sec~n,R,median)); print(aggregate(hidden~n+gaps,C,function(x) length(x)))
-cat("
-no signal: error for numbers by correlation of the traits
-"); if ("rho" %in% names(R)) print(sapply(split(R[R$g=="scattered"&R$lambda==0&!R$cl,],R$rho[R$g=="scattered"&R$lambda==0&!R$cl]),function(x) round(sqrt(mean(x$err/x$hidden)/mean(x$base/x$hidden)),2)))
+cat("\nNO SIGNAL, scattered: error by correlation of the traits\n"); D<-R[R$g=="scattered"&R$lambda==0&!R$cl,]; print(sapply(split(D,D$rho),function(E) sapply(split(E,E$trait),function(x) round(sqrt(mean(x$err/x$hidden)/mean(x$base/x$hidden)),2))))
