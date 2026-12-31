@@ -82,6 +82,8 @@ test_that("the network wins on a curve, and the result can be repeated", {
   expect_output(print(r), "Turn the network on \\(gnn = TRUE\\) for: a")
   expect_output(print(r[c("trait", "change")]), "trait +change")
   expect_output(print(r[0, ]))
+  r$change <- Inf
+  expect_output(print(r), "worse")
 })
 
 test_that("rows outside the tree, a constant trait and a hidden negative value do not stop it", {

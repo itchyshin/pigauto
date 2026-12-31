@@ -37,7 +37,7 @@ species; \code{"clade"}, all values of some groups of relatives.}
 }
 \value{
 A data frame of class \code{pigauto_comparison} with one row per trait: \code{trait}, \code{type}, \code{hidden} (values hidden per round),
-\code{error_off}, \code{error_on}, \code{change} (in percent; negative is better with the network), \code{lower_in} (share of the rounds in which the network had the lower error),
+\code{error_off}, \code{error_on}, \code{change} (in percent; negative is better with the network, and \code{Inf} means that only the fills with the network had errors), \code{lower_in} (share of the rounds in which the network had the lower error),
 \code{weight} (mean weight of the network) and \code{advice}. \code{attr(x, "rounds")} has the errors of each round.
 }
 \description{
