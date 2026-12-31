@@ -6,11 +6,15 @@
 #' Hide values in the way your own gaps arose. If whole species or whole groups of relatives are missing in your table, single
 #' hidden values are easier to fill than your gaps are.
 #'
-#' The error of a number is the root mean square error in standard deviations of the trait, on the scale that pigauto uses (the log scale
+#' The error of a number is the root mean square error in standard deviations of the trait (from all its measured values), on the scale that pigauto uses (the log scale
 #' for traits it takes logs of). About 1 is no better than filling in the average. The error of a yes/no trait, a class or an
 #' ordered trait is the share of wrong fills.
 #'
-#' A trait with fewer than 5 hidden values in a round is not scored in that round.
+#' A trait with fewer than 5 hidden values in a round is not scored in that round. Neither is a trait whose measured values are all the same.
+#' A trait keeps its values in a round that would hide all of them.
+#'
+#' With several rows per species and a yes/no, class or ordered trait or a count with many zeros in the table, `gnn = TRUE` also changes the model that the
+#' network stands on. `change` then includes that difference, and the printed result says so.
 #'
 #' The advice for a trait is
 #' * `"use the network"` if its error is on average at least 5% lower with the network, and lower in at least 80% of the rounds;
@@ -63,13 +67,21 @@ compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell"
   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed)) stop("'seed' must be one integer.", call. = FALSE)
   withr::local_preserve_seed()
   traits <- as.data.frame(traits)
-  species <- as.character(if (is.null(species_col)) rownames(traits) else traits[[species_col]])
+  species <- if (is.null(species_col)) rownames(traits) else .as_species_names(traits[[species_col]])
   columns <- setdiff(names(traits), species_col)
+  in_tree <- species %in% tree$tip.label
+  if (verbose && !all(in_tree)) message(sum(!in_tree), " of ", length(in_tree), " rows have a species that is not in the tree. Their values are not hidden.")
+  # (text becomes classes here, so that a rare class stays a class when its values are hidden)
+  for (v in setdiff(columns, names(args$ordinal_levels))) if (is.character(traits[[v]])) traits[[v]] <- factor(traits[[v]])
+  other_model <- FALSE
   rounds <- lapply(seq_len(times), function(i) {
     if (verbose) message("Round ", i, " of ", times, "...")
     round_seed <- as.integer(seed + i - 1)
     set.seed(round_seed)
     hidden <- .hide_known(traits[columns], species, tree, holdout, share)
+    # (impute() needs at least one value of each trait)
+    for (v in columns) if (length(hidden[[v]]) == sum(in_tree & !is.na(traits[[v]]))) hidden[[v]] <- integer(0)
+    if (!any(lengths(hidden))) stop("Nothing was hidden: use a larger 'share', or a table with more measured values.", call. = FALSE)
     gaps <- traits
     for (v in columns) gaps[[v]][hidden[[v]]] <- NA
     # (what impute() says here is about the values hidden above, not about the user's gaps)
@@ -77,22 +89,26 @@ compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell"
       list(gaps, tree, species_col = species_col, gnn = gnn, seed = round_seed, verbose = FALSE, threads = threads), args))))
     off <- fit(FALSE)
     on <- fit(TRUE)
+    if (isTRUE(off$fit$baseline$by_row) && .cl_has(off$data)) other_model <<- TRUE
     map <- off$data$trait_map
     names(map) <- vapply(map, `[[`, "", "name")
     do.call(rbind, lapply(intersect(columns, names(map)), function(v) {
       h <- hidden[[v]]
-      # (a column that is measured in very few rows says nothing about either fit)
-      if (length(h) < 5L) return(NULL)
-      error <- function(r) .fill_error(completed_data(r)[[v]][h], traits[[v]][h], map[[v]])
+      measured <- traits[[v]][in_tree & !is.na(traits[[v]])]
+      # (a column with very few measured rows, or with one value only, says nothing about either fit)
+      if (length(h) < 5L || length(unique(measured)) < 2L) return(NULL)
+      error <- function(r) .fill_error(completed_data(r)[[v]][h], traits[[v]][h], map[[v]], measured)
+      errors <- c(error(off), error(on))
+      if (!all(is.finite(errors))) return(NULL)
       gate <- on$fit$r_cal_gnn[map[[v]]$latent_cols]
-      data.frame(round = i, trait = v, type = map[[v]]$type, hidden = length(h), error_off = error(off), error_on = error(on),
+      data.frame(round = i, trait = v, type = map[[v]]$type, hidden = length(h), error_off = errors[1L], error_on = errors[2L],
                  weight = if (length(gate)) max(gate) else NA_real_)
     }))
   })
   rounds <- do.call(rbind, rounds)
-  if (is.null(rounds)) stop("Too few measured values to hide: at least 5 hidden values of a trait are needed.", call. = FALSE)
+  if (is.null(rounds)) stop("Nothing to compare: a trait needs at least 5 hidden values, and more than one value.", call. = FALSE)
   skipped <- setdiff(columns, rounds$trait)
-  if (length(skipped)) message("Not compared, because fewer than 5 values could be hidden: ", paste(skipped, collapse = ", "), ".")
+  if (length(skipped)) message("Not compared, because fewer than 5 values could be hidden or all values are the same: ", paste(skipped, collapse = ", "), ".")
   out <- do.call(rbind, lapply(unique(rounds$trait), function(v) {
     x <- rounds[rounds$trait == v, ]
     off <- mean(x$error_off)
@@ -104,6 +120,7 @@ compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell"
   }))
   attr(out, "rounds") <- rounds
   attr(out, "holdout") <- holdout
+  attr(out, "other_model") <- other_model
   class(out) <- c("pigauto_comparison", "data.frame")
   out
 }
@@ -117,7 +134,7 @@ compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell"
 .hide_known <- function(traits, species, tree, holdout, share) {
   if (holdout == "cell") {
     return(lapply(traits, function(x) {
-      known <- which(!is.na(x))
+      known <- which(!is.na(x) & species %in% tree$tip.label)
       known[sample.int(length(known), round(share * length(known)))]
     }))
   }
@@ -138,18 +155,25 @@ compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell"
 }
 
 # Error of the fills of one trait: standard deviations on pigauto's scale, or the share of wrong classes.
-.fill_error <- function(filled, truth, map) {
+# `measured` holds all measured values of the trait, so that every round is divided by the same number.
+.fill_error <- function(filled, truth, map, measured) {
   if (!is.numeric(truth)) return(mean(as.character(filled) != as.character(truth)))
   if (map$type %in% c("binary", "categorical", "ordinal")) return(mean(as.numeric(filled) != truth))
-  scale <- if (isTRUE(map$log_transform)) log else if (map$type %in% c("count", "zi_count")) log1p else if (map$type == "proportion") {
+  # (pigauto decides on logs and counts from the values that are not hidden, so a hidden zero or negative value needs care)
+  scale <- if (isTRUE(map$log_transform) && all(measured > 0)) log else if (map$type %in% c("count", "zi_count") && all(measured >= 0)) log1p else if (map$type == "proportion") {
     function(x) stats::qlogis(pmin(pmax(x, 0.001), 0.999))
   } else identity
-  sqrt(mean((scale(as.numeric(filled)) - scale(truth))^2)) / stats::sd(scale(truth))
+  sqrt(mean((scale(as.numeric(filled)) - scale(truth))^2)) / stats::sd(scale(measured))
 }
 
 #' @export
 print.pigauto_comparison <- function(x, digits = 2, ...) {
   rounds <- attr(x, "rounds")
+  # (some columns or no rows of the result: an ordinary table)
+  if (!nrow(x) || !all(c("trait", "hidden", "error_off", "error_on", "change", "weight", "advice") %in% names(x))) {
+    print(as.data.frame(unclass(x)), digits = digits + 1L, row.names = FALSE)
+    return(invisible(x))
+  }
   what <- c(cell = "single values", species = "whole species", clade = "groups of relatives")[[attr(x, "holdout") %||% "cell"]]
   n <- if (is.null(rounds)) NA else length(unique(rounds$round))
   cat("Error of the fills without and with the network, on the same hidden values (", what, ", ", n, if (identical(n, 1L)) " round" else " rounds", ")\n\n", sep = "")
@@ -160,6 +184,10 @@ print.pigauto_comparison <- function(x, digits = 2, ...) {
   loss <- x$trait[x$change >= 2]
   cat(if (length(gain)) paste0("Turn the network on (gnn = TRUE) for: ", paste(gain, collapse = ", "), ".\n") else
     "The network did not clearly help any trait. Leave it off (gnn = FALSE, the default).\n")
+  if (isTRUE(attr(x, "other_model"))) {
+    cat("With several rows per species and a class trait or a count with many zeros, gnn = TRUE also changes the model under the network, so part of a change can come from that.\n",
+        "Where the weight is 0, all of it does.\n", sep = "")
+  }
   if (length(gain) && length(loss)) cat("It made the fills worse for: ", paste(loss, collapse = ", "), ".\n", sep = "")
   invisible(x)
 }

@@ -262,7 +262,7 @@ With five covariates they held 95% to 98%.
 
 **What we have not tested, or know less well:**
 
-- Real data other than our birds, where the network gained nothing. So the gains on this page all come from simulated tables.
+- Real data beyond the [eight tables above](#real-species). There the network helped with 2 of 37 traits, by 10% and 12%. The larger gains on this page come from simulated tables.
 - Curves in unordered traits with three or more classes. For yes/no traits, ordered traits and counts we have tested one kind of table each.
 - Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values in our first 200 tables (78.9% without
   the network) and 93.3% in 100 later ones. In 16% to about 25% of these tables the network got no weight, and then nothing improved.

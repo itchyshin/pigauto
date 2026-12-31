@@ -15,7 +15,7 @@ The default model of pigauto draws straight lines between traits. If one of your
 may fill its gaps better. This page takes you from a plot to a decision: turn it on, or leave it off.
 
 *For anyone who has [filled a first gap](getting-started.html). You need the development version after 0.15.0
-([how to install it](getting-started.html#install-from-github)) for `compare_network()`. The network also needs Torch, a separate library
+([how to install it](getting-started.html#install-development)) for `compare_network()`. The network also needs Torch, a separate library
 that you install once. The code took us about a minute. We show our results, so you can read without running it.*
 
 ```r
@@ -66,7 +66,8 @@ The fastest growth is near 26 °C, and it is slower on both sides. No straight l
 Plot your trait against each covariate and each related trait. For curves between traits, `impute()` also looks by itself, and warns
 when it finds one ("Curved relation between traits").
 
-**If you see only straight lines or no relation, you can stop here.** In our tests the network then gained nothing.
+If every relation is straight or absent, the network gained nothing in our tests. But such plots can miss covariates that act together, or a relation that
+differs among groups. If you are not sure, go on to step 3.
 
 ## 2. Try the simple fix first
 
@@ -94,7 +95,7 @@ compare_network(traits, tree300, covariates = climate)
 Error of the fills without and with the network, on the same hidden values (single values, 5 rounds)
 
   trait hidden without with change weight          advice
- growth     60    0.87  0.4   -54%    0.8 use the network
+ growth     60    0.92 0.43   -54%    0.8 use the network
 ```
 
 In each of five rounds it hid 60 growth rates and filled them twice.
@@ -103,10 +104,11 @@ In each of five rounds it hid 60 growth rates and filled them twice.
   the share of wrong fills.
 - **change**: here the network's error was 54% lower.
 - **weight**: how much the network counts in the fill, from 0 to 0.8. At 0 it changes nothing.
-- **advice**: "use the network" if the error is at least 5% lower, and lower in at least 80% of the rounds; "leave it off" if it is less than 2% lower, or higher.
+- **advice**: "use the network" if the error is at least 5% lower, and lower in at least 80% of the rounds; "leave it off" if it is less than 2% lower, or higher;
+  "too close to call" for anything between. Then try `times = 10`, and if the answer stays the same, leave the network off.
 
-What about the simple fix? With the squares of all four covariates and all their products, the error without the network fell from 0.87 to 0.64.
-The network was still better (0.40), because the true curves here are not simple squares.
+What about the simple fix? With the squares of all four covariates and all their products, the error without the network fell from 0.92 to 0.68.
+The network was still better (0.43), because the true curves here are not simple squares.
 
 ### Hide what is missing
 
@@ -118,7 +120,8 @@ compare_network(traits, tree300, covariates = climate, holdout = "species")
 compare_network(traits, tree300, covariates = climate, holdout = "clade")
 ```
 
-With several rows per species, add `species_col = "species"`, as in `impute()`.
+With several rows per species, add `species_col = "species"`, as in `impute()`. If such a table also has a yes/no trait, a class, an ordered trait or a count
+with many zeros, `gnn = TRUE` also changes the model under the network. The fills can then change even where the weight is 0, and the printed result says so.
 
 ## 4. Turn it on, and look at what it did
 
@@ -182,12 +185,12 @@ So it is worth one run of `compare_network()`, and no more than that. Our script
 
 ## Do I need to tune it?
 
-No. We tried other sizes, training times and a transformer, and gained at most 3%.
+Usually not. With one row per species we tried other sizes, training times and a transformer, and gained at most 3%.
 
 | Setting | Default | When to change it |
 |:--|:--|:--|
 | `gnn_fits` | 1 | Try 3 or 5 if the fills change with the seed. The error fell by at most 3% with 5 |
-| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With several rows per species, the layer lowered the error by up to 8% where the effect of a covariate differed among species along the tree. With one row per species it did not help |
+| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With several rows per species, the layer lowered the error by up to 8% where the effect of a covariate differed among species along the tree. With one row per species it did not help. If whole species are missing and all species share one curve, 0 was up to 7% better, so compare the two in that case |
 | `hidden_dim` (units in each hidden layer) | 64 | Leave it |
 | `epochs` (training steps) | 500 | Lower it only for a quick trial. In our tests the network overfitted with more |
 

@@ -48,11 +48,15 @@ and compares the two on the same hidden values. It repeats this several times an
 Hide values in the way your own gaps arose. If whole species or whole groups of relatives are missing in your table, single
 hidden values are easier to fill than your gaps are.
 
-The error of a number is the root mean square error in standard deviations of the trait, on the scale that pigauto uses (the log scale
+The error of a number is the root mean square error in standard deviations of the trait (from all its measured values), on the scale that pigauto uses (the log scale
 for traits it takes logs of). About 1 is no better than filling in the average. The error of a yes/no trait, a class or an
 ordered trait is the share of wrong fills.
 
-A trait with fewer than 5 hidden values in a round is not scored in that round.
+A trait with fewer than 5 hidden values in a round is not scored in that round. Neither is a trait whose measured values are all the same.
+A trait keeps its values in a round that would hide all of them.
+
+With several rows per species and a yes/no, class or ordered trait or a count with many zeros in the table, \code{gnn = TRUE} also changes the model that the
+network stands on. \code{change} then includes that difference, and the printed result says so.
 
 The advice for a trait is
 \itemize{
