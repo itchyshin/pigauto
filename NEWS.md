@@ -7,6 +7,9 @@
 - `cross_validate()` has a new argument `row_group`, with one label per row. It hides all rows of a group together, such as those of one research group,
   and gives the error and interval coverage of each group in `by_group`
   ([#418](https://github.com/itchyshin/pigauto/issues/418)).
+- `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
+  before, and the check said `ready`. `multi_impute()` stops with the same message.
+- `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0
 

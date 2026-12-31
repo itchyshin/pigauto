@@ -196,6 +196,8 @@ Before you run the code, please check whether your table needs one more step:
 
 - If you have **yes/no traits coded 0/1**, pigauto treats them as numbers unless
   you [declare them](mixed-types.html#declare-each-trait-type).
+- If a **number column contains any text**, such as `n/a`, `-` or `1,200`, R reads the whole column as text, and pigauto would take each number for a class.
+  Correct these values first. The check shows the type of each trait in brackets.
 - If your traits are **already logged**, pass `log_transform = FALSE` to
   `impute()`, because by default
   pigauto logs every continuous trait whose values are all positive.

@@ -86,7 +86,7 @@
     lowered <- sprintf(paste0("`%s` is %d, but this R process may use %d (%s), so pigauto uses %d.%s"),
                        name, asked, allowed$n, allowed$from, allowed$n,
                        if (allowed$from %in% c("OMP_THREAD_LIMIT", "_R_CHECK_LIMIT_CORES_")) "" else
-                         " If that limit is wrong, set options(pigauto.max_threads = ).")
+                         paste0(" If that limit is wrong, set options(pigauto.max_threads = ", asked, ")."))
     if (!quiet) warning(lowered, call. = FALSE)
   }
   list(n = min(asked, allowed$n), asked = asked, lowered = lowered, allowed = allowed)

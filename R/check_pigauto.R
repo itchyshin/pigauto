@@ -361,7 +361,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       }
       if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
       if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() gives every gap in such a trait that value, so its draws have no spread. It stops if fewer than three values were measured, if all traits are like this, or for a `zi_count` trait with no measured zero."), "Leave the trait out, or review whether it is informative.")
-      if (length(ids <- .name_columns(traits, prepared, species_col))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
+      text_numbers <- .text_numbers(traits, trait_table$trait[trait_table$type %in% c("binary", "categorical") & trait_table$type_source == "auto"])
+      for (v in names(text_numbers)) messages <- .check_pigauto_add(messages, "warning", "numbers_as_text", v, text_numbers[[v]], "Correct or remove the values that are not numbers, and make the column numeric. If the numbers are codes of classes, declare the trait in `trait_types`.")
+      if (length(ids <- setdiff(.name_columns(traits, prepared, species_col), names(text_numbers)))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
   }
@@ -457,6 +459,24 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       "multi_impute() draws, can be far outside the measured range."))
   })
   unname(Filter(Negate(is.null), out))
+}
+
+# Text columns that hold mostly numbers, such as a body mass with one "n/a": each number would be a class of its own.
+# Codes of classes also look like this, so it needs a value that is not a number, or ten different numbers. Returns a named list of notes.
+.text_numbers <- function(traits, columns) {
+  notes <- lapply(stats::setNames(nm = intersect(columns, names(traits))), function(v) {
+    x <- traits[[v]]
+    if (!(is.character(x) || is.factor(x)) || is.ordered(x)) return(NULL)
+    x <- trimws(as.character(x[!is.na(x)]))
+    number <- grepl("^[-+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?$", x)
+    other <- unique(x[!number])
+    different <- length(unique(x[number]))
+    if (!length(x) || mean(number) < 0.5 || different < 4L || (!length(other) && different < 10L)) return(NULL)
+    paste0("Trait '", v, "' holds mostly numbers but is stored as text, so each number is read as a class of its own.",
+           if (length(other)) paste0(" Not a number: ", paste(sprintf('"%s"', utils::head(other, 5L)), collapse = ", "),
+                                     if (length(other) > 5L) paste0(" and ", length(other) - 5L, " more"), "."))
+  })
+  Filter(Negate(is.null), notes)
 }
 
 # Columns of classes in which every value belongs to one species only: names, not a trait.

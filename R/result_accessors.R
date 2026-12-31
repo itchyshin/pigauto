@@ -12,6 +12,10 @@
 #' \dontrun{completed_data(result)}
 #' @export
 completed_data <- function(result) {
+  if (inherits(result, "pigauto_mi")) {
+    stop("`result` comes from multi_impute() and holds ", length(result$datasets), " completed data sets. ",
+         "Use get_imputed_datasets(), or result$datasets[[1]] for the first one.", call. = FALSE)
+  }
   if (!inherits(result, "pigauto_result")) stop("`result` must be a pigauto_result.", call. = FALSE)
   result$completed
 }
