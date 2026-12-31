@@ -71,5 +71,8 @@ test_that("the network wins on a curve, and the result can be repeated", {
   expect_identical(r$advice, "use the network")
   expect_equal(nrow(attr(r, "rounds")), 2L)
   expect_identical(run(), r)
+  g$d$few <- NA_real_
+  g$d$few[1:8] <- stats::rnorm(8)
+  expect_message(suppressWarnings(compare_network(g$d[c("a", "few")], g$tree, times = 1L, epochs = 20L, verbose = FALSE)), "Not compared.*few")
   expect_output(print(r), "Turn the network on \\(gnn = TRUE\\) for: a")
 })

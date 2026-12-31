@@ -10,6 +10,8 @@
 #' for traits it takes logs of). About 1 is no better than filling in the average. The error of a yes/no trait, a class or an
 #' ordered trait is the share of wrong fills.
 #'
+#' A trait with fewer than 5 hidden values in a round is not scored in that round.
+#'
 #' The advice for a trait is
 #' * `"use the network"` if its error is on average at least 5% lower with the network, and lower in at least 80% of the rounds;
 #' * `"leave it off"` if its error is on average less than 2% lower, or higher;
@@ -87,6 +89,8 @@ compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", 
   })
   rounds <- do.call(rbind, rounds)
   if (is.null(rounds)) stop("Too few measured values to hide: at least 5 hidden values of a trait are needed.", call. = FALSE)
+  skipped <- setdiff(columns, rounds$trait)
+  if (length(skipped)) message("Not compared, because fewer than 5 values could be hidden: ", paste(skipped, collapse = ", "), ".")
   out <- do.call(rbind, lapply(unique(rounds$trait), function(v) {
     x <- rounds[rounds$trait == v, ]
     off <- mean(x$error_off)

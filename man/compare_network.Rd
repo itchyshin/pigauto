@@ -49,6 +49,8 @@ The error of a number is the root mean square error in standard deviations of th
 for traits it takes logs of). About 1 is no better than filling in the average. The error of a yes/no trait, a class or an
 ordered trait is the share of wrong fills.
 
+A trait with fewer than 5 hidden values in a round is not scored in that round.
+
 The advice for a trait is
 \itemize{
 \item \code{"use the network"} if its error is on average at least 5\% lower with the network, and lower in at least 80\% of the rounds;
