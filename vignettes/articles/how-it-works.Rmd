@@ -479,6 +479,7 @@ A column that passes one of these tests is read. If none does, all are read when
 
 **What is inside.** Each network has two hidden layers of 64 units (`hidden_dim`) and trains for 500 steps (`epochs`).
 With several rows per species a graph layer follows: a transformer block in which each species attends to the others, more to close relatives (`n_gnn_layers`).
+With one row per species there is none, unless you ask for it with `n_gnn_layers = 1`. Then one network reads all columns for all traits, and the fit takes longer.
 
 Five networks are trained, each without one fifth
 of the measured values, on baselines fitted without those values. What they add to the baseline is averaged:
