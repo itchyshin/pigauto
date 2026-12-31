@@ -53,6 +53,7 @@ for traits it takes logs of). About 1 is no better than filling in the average. 
 ordered trait is the share of wrong fills.
 
 A trait with fewer than 5 hidden values in a round is not scored in that round. Neither is a trait whose measured values are all the same.
+A trait keeps its values in a round that would hide all of them.
 
 With several rows per species and a yes/no, class or ordered trait or a count with many zeros in the table, \code{gnn = TRUE} also changes the model that the
 network stands on. \code{change} then includes that difference, and the printed result says so.

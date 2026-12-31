@@ -120,7 +120,8 @@ compare_network(traits, tree300, covariates = climate, holdout = "species")
 compare_network(traits, tree300, covariates = climate, holdout = "clade")
 ```
 
-With several rows per species, add `species_col = "species"`, as in `impute()`.
+With several rows per species, add `species_col = "species"`, as in `impute()`. If such a table also has a yes/no trait, a class, an ordered trait or a count
+with many zeros, `gnn = TRUE` also changes the model under the network. The fills can then change even where the weight is 0, and the printed result says so.
 
 ## 4. Turn it on, and look at what it did
 
