@@ -8,8 +8,8 @@ cx_quiet <- function(e) suppressWarnings(suppressMessages(e))
 
 test_that("cross_validate() refuses empty seeds and uses a repeated seed once", {
   pd <- cx_quiet(preprocess_traits(cx_birds(), tree300))
-  expect_error(cross_validate(pd, tree300, seeds = numeric(), verbose = FALSE), "one or more whole numbers")
-  expect_error(cross_validate(pd, tree300, seeds = NA_real_, verbose = FALSE), "one or more whole numbers")
+  expect_error(cross_validate(pd, tree300, seeds = numeric(), verbose = FALSE), "at least one value")
+  expect_error(cross_validate(pd, tree300, seeds = NA_real_, verbose = FALSE), "at least one value")
   one <- cx_quiet(cross_validate(pd, tree300, k = 3L, seeds = 1L, verbose = FALSE))
   expect_warning(two <- suppressMessages(cross_validate(pd, tree300, k = 3L, seeds = c(1, 1), verbose = FALSE)), "used once")
   expect_identical(two$summary, one$summary)

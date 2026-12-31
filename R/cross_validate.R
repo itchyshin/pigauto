@@ -170,7 +170,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
     seeds <- list(NULL)
   } else {
     if (!is.numeric(seeds) || !length(seeds) || any(!is.finite(seeds))) {
-      stop("`seeds` must be NULL or one or more whole numbers.", call. = FALSE)
+      stop("`seeds` must be NULL or a finite numeric vector with at least one value.", call. = FALSE)
     }
     if (anyDuplicated(seeds)) {
       warning("The same seed gives the same folds, so each value in `seeds` is used once.", call. = FALSE)
