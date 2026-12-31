@@ -1,0 +1,165 @@
+---
+title: "Use the neural network on your own data"
+output: rmarkdown::html_vignette
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+The default model of pigauto draws straight lines between traits. If one of your traits follows a curve, the optional neural network
+may fill its gaps better. This page takes you from a plot to a decision: turn it on, or leave it off.
+
+*For anyone who has [filled a first gap](getting-started.html). You need the development version after 0.15.0
+([how to install it](getting-started.html#install-from-github)) for `compare_network()`. The network also needs Torch, a separate library
+that you install once. The code took us about a minute. We show our results, so you can read without running it.*
+
+```r
+install.packages("torch")
+torch::install_torch()
+```
+
+## The short version
+
+```r
+library(pigauto)
+compare_network(my_traits, tree)
+```
+
+This hides some of your measured values, fills them with and without the network, and tells you for each trait which was closer. If it
+says "use the network", add `gnn = TRUE` to `impute()`. If it does not, you are done: the default is the better choice.
+
+The rest of the page does this step by step.
+
+## 1. Look for a curve
+
+We use `growth_sim`, a simulated table of the growth rates of 300 species, with the climate where each lives. We take away 60 growth rates, to
+have gaps to fill.
+
+```r
+library(pigauto)
+options(pigauto.device = "cpu")
+data(growth_sim, tree300)
+
+traits <- data.frame(growth = growth_sim$growth, row.names = growth_sim$species)
+climate <- growth_sim[c("temperature", "rainfall", "nitrogen", "elevation")]
+gaps <- traits
+gaps$growth[1:60] <- NA
+
+plot(climate$temperature, gaps$growth, log = "y")
+```
+
+```{r curve, echo = FALSE, fig.width = 6, fig.height = 3.6, fig.alt = "Scatter plot of growth rate, on a log scale, against temperature for 240 species. The highest growth rates are near 26 degrees, and growth is lower at both cooler and warmer temperatures."}
+library(pigauto)
+gaps <- growth_sim$growth
+gaps[1:60] <- NA
+par(mar = c(4, 4, 0.5, 0.5))
+plot(growth_sim$temperature, gaps, log = "y", pch = 19, col = "#1b6ca880", xlab = "Temperature (°C)", ylab = "Growth rate (log scale)", bty = "l")
+```
+
+The fastest growth is near 26 °C, and it is slower on both sides. No straight line describes that.
+
+Plot your trait against each covariate and each related trait. For curves between traits, `impute()` also looks by itself, and warns
+when it finds one ("Curved relation between traits").
+
+**If you see only straight lines or no relation, you can stop here.** In our tests the network then gained nothing.
+
+## 2. Try the simple fix first
+
+If you know the shape, tell the default model. A peak needs a squared column. Two covariates that act together need their product.
+
+```r
+z <- as.data.frame(scale(climate))
+climate2 <- cbind(z,
+  temperature_squared  = z$temperature^2,
+  temperature_rainfall = z$temperature * z$rainfall)
+impute(gaps, tree300, covariates = climate2)
+```
+
+This is fast, and you can explain it in one sentence in your paper. It needs no Torch.
+
+## 3. Compare on values you know
+
+If you do not know the shape, compare. We use the full table, because the function hides values itself.
+
+```r
+compare_network(traits, tree300, covariates = climate)
+```
+
+```text
+Error of the fills without and with the network, on the same hidden values (single values, 5 rounds)
+
+  trait hidden without with change weight          advice
+ growth     60    0.87  0.4   -54%    0.8 use the network
+```
+
+In each of five rounds it hid 60 growth rates and filled them twice.
+
+- **without, with**: the error, in standard deviations. An error of 1 is no better than filling in the average. For yes/no traits and classes it is
+  the share of wrong fills.
+- **change**: here the network's error was 54% lower.
+- **weight**: how much the network counts in the fill, from 0 to 0.8. At 0 it changes nothing.
+- **advice**: "use the network" if the error is at least 5% lower, and lower in at least 80% of the rounds; "leave it off" if it is less than 2% lower, or higher.
+
+What about the simple fix? With the squares of all four covariates and all their products, the error without the network fell from 0.87 to 0.64.
+The network was still better (0.40), because the true curves here are not simple squares.
+
+### Hide what is missing
+
+Single hidden values are easy to fill when close relatives are measured. If whole species or whole groups are missing in your table, hide those
+instead:
+
+```r
+compare_network(traits, tree300, covariates = climate, hide = "species")
+compare_network(traits, tree300, covariates = climate, hide = "clades")
+```
+
+With several rows per species, add `species_col = "species"`, as in `impute()`.
+
+## 4. Turn it on, and look at what it did
+
+```r
+result <- impute(gaps, tree300, covariates = climate, gnn = TRUE, seed = 1)
+completed_data(result)
+
+result$fit$r_cal_gnn                       # the weight for each trait
+apply(result$fit$model_config$net_reads, 3, mean)   # how often each column was read
+```
+
+```text
+growth
+   0.8
+
+     growth   elevation    nitrogen    rainfall temperature
+        0.0         0.0         0.0         0.8         1.0
+```
+
+pigauto trains five small networks, each without a fifth of the measured values, and each reads only the columns that help. Here all five read temperature,
+four read rainfall, and none read elevation, which has no effect in these data. Nitrogen does have a small effect, and none of them found it.
+(With several rows per species, one network reads every column, and `net_reads` is empty.)
+
+Then check the fills as you always would: [plot them, and look at their intervals](visualisation.html).
+
+## 5. Try another seed
+
+The network starts from random numbers, so its fills change a little with the seed. Fit it again with `seed = 2`. In our example the 60 fills
+typically changed by 5%, and one by 27%.
+
+If yours change more than you can accept, `gnn_fits = 5` averages five fits. It takes about five times as long, and it does not always help: in our example the
+fills still changed by 4%.
+
+## When the answer is "leave it off"
+
+REALDATA
+
+## Do I need to tune it?
+
+No. We tried other sizes, training times and a transformer, and gained at most 3%. If you try settings anyway, compare each with
+`compare_network()`, for example `compare_network(traits, tree300, covariates = climate, gnn_fits = 5)`. The best of many
+settings will look better than it is.
+
+## Where to go next
+
+- [The neural network: should you turn it on?](gnn-architecture.html) has our test results and explains how it works.
+- [Add climate or other covariates](covariates.html)
+- [Check your own predictions](check-accuracy.html)
