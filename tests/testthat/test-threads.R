@@ -548,7 +548,7 @@ test_that("torch first used during the call is limited and put back", {
 test_that("every exported function is either guarded or listed as not needing it", {
   with_argument <- c("impute", "multi_impute", "multi_impute_trees", "multi_impute_analysis",
                      "fit_baseline", "fit_pigauto", "predict.pigauto_fit", "cross_validate",
-                     "compare_methods", "simulate_benchmark", "check_pigauto")
+                     "compare_methods", "compare_network", "simulate_benchmark", "check_pigauto")
   guard_only <- c("build_phylo_graph", "suggest_next_observation", "evaluate", "summary.pigauto_fit",
                   "pigauto_report", "trait_signal", "far_from_relatives", "load_pigauto",
                   "save_pigauto", "with_imputations", "pool_mi")

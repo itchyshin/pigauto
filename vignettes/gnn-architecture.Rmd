@@ -21,7 +21,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 pigauto can add a neural network (called GNN in the code) to its predictions. Try it when a trait follows a curve in another
 trait or in a covariate (e.g., growth that peaks at a middle temperature), or when covariates act together. In our
 simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. With straight
-or absent relations, leave it off.
+or absent relations, leave it off. In tables of real species it helped rarely: 2 of 37 traits, by 10% and 12%, and it made none clearly worse
+([the results](#real-species)).
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.15.0
 ([how to install it](getting-started.html#install-from-github)). The network also needs
@@ -39,7 +40,7 @@ network can learn a curve.
 | A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
 | Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
 | One trait follows a curve, among many traits | Error 7% to 31% lower with 16 traits (300 or 1,000 species), and 1% to 9% lower when half of the traits follow curves. From version 0.15.0 on | Try it, and compare. pigauto itself leaves out the traits that do not help |
-| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 25 seconds in place of 0.2 to 10 | Leave it off |
+| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 46 seconds in place of 0.2 to 10 | Leave it off |
 
 ## An example where the network helps {#example-covariates}
 
@@ -223,18 +224,24 @@ less noise was left:
 | Curves, 1,000 species | 29% | 35% | 53% |
 | Wave, 1,000 species | 32% | 38% | 52% |
 
+### Tables of real species {#real-species}
+
+We also compared the two on eight tables of real species (birds, plumage, mammals, two of amphibians, butterflies, plants, and heat limits of cold-blooded animals),
+with rules fixed beforehand. The network lowered the error for 2 of 37 traits: range size of birds (12%) and the upper heat limit (10%). It made none clearly worse, because
+its weight was 0 for most traits. [All results are here](https://itchyshin.github.io/pigauto/articles/use-the-network.html#when-the-answer-is-leave-it-off).
+
 ### How long it takes
 
 Version 0.15.0 trains the networks of a fit together, in compiled code. That made small tables about ten times as fast as in version 0.14.0. These are times for
-one fit on one computer. Most are single runs:
+one fit. For the rows with a range we timed several fits on two busy servers:
 
 | Table | Without the network | With the network, one processor core | With the network, graphics card |
 |:--|--:|--:|--:|
 | 300 species, two traits | 0.2 s | 3 s | 2 to 5 s |
-| 300 birds, seven traits | 6 to 9 s | 16 to 24 s | 17 s |
+| 300 birds, seven traits | 7 to 10 s | 32 to 46 s | 33 s |
 | 100 species with five rows each, one trait and a covariate | 0.3 s | 11 s | 13 s |
-| 3,000 species, two traits | 0.6 s | 12 s | 4 s |
-| 10,000 species, two traits | 1 s or less | 65 s | 7 s |
+| 3,000 species, two traits | 0.6 s | 17 to 48 s | 4 s |
+| 10,000 species, two traits | 1 to 2 s | 1 to 3 minutes | 8 s |
 
 With many traits it takes longer, because every trait has a network of its own: with 16 traits about 1 minute for 300 species and 2 to 3 minutes for 1,000.
 A graphics card (NVIDIA RTX PRO 6000 here) pays off for large trees. For a few hundred species one core is as good.
@@ -255,7 +262,7 @@ With five covariates they held 95% to 98%.
 
 **What we have not tested, or know less well:**
 
-- Real data other than our birds, where the network gained nothing. So the gains on this page all come from simulated tables.
+- Real data beyond the [eight tables above](#real-species). There the network helped with 2 of 37 traits, by 10% and 12%. The larger gains on this page come from simulated tables.
 - Curves in unordered traits with three or more classes. For yes/no traits, ordered traits and counts we have tested one kind of table each.
 - Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values in our first 200 tables (78.9% without
   the network) and 93.3% in 100 later ones. In 16% to about 25% of these tables the network got no weight, and then nothing improved.
@@ -266,7 +273,9 @@ Suppose we know the wing length of most birds in a tree, but not of one species.
 traits of that species. This first answer, which pigauto always makes, is the **baseline**.
 
 If you turn on the network, it makes a second prediction for the same gap. A network can learn
-patterns that the baseline cannot describe, for example a curved effect of temperature. To decide how
+patterns that the baseline cannot describe, for example a curved effect of temperature. With one row per species it reads only the other
+values of that species, because the baseline has already used the relatives ([a figure of what each step
+reads](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-neural-network)). To decide how
 much to listen to each prediction, pigauto tests both on measured values that it had set aside, and gives
 each a weight (the weight on the network is called the **gate**).
 
@@ -312,153 +321,19 @@ prediction comes from the baseline.
 
 *Figure 2. The six steps of a pigauto run. The network is step 4, and it is optional.*
 
-## Test it on your own data {#compare-the-baseline-with-the-gnn}
+## Try it on your own data {#compare-the-baseline-with-the-gnn}
 
-[]{#run-and-check-your-own-data}Will the network help with your table? To find out, we can hide some values that we know, fill them twice
-(once with the network and once without), and see which is closer. We did this with the masses of 60 birds, five times.
-
-We first need Torch (you install it only once):
+[]{#run-and-check-your-own-data}[]{#turn-on-the-gnn}[]{#fit-the-default-model}[]{#network-settings}Our results cannot tell you what happens in your table. One call can:
 
 ```r
-install.packages("torch")
-torch::install_torch()
+compare_network(my_traits, tree)     # after version 0.15.0
 ```
 
-Now we can run the comparison. The `options()` line makes the network use the processor, which avoids
-[an error on some Macs](common-pitfalls.html#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing).
+It hides values that you measured, fills them with and without the network, and advises for each trait. If the network wins, turn it on with
+`impute(my_traits, tree, gnn = TRUE)`.
 
-```r
-library(pigauto)
-options(pigauto.device = "cpu")
-data(avonet300, tree300)
-birds <- avonet300[c("Mass", "Wing.Length")]
-rownames(birds) <- avonet300$Species_Key
-
-# 1 is perfect; 2 means typically wrong by a factor of two
-typical_error <- function(predicted, hidden) {
-  exp(sqrt(mean(log(predicted / hidden)^2)))
-}
-
-compare_once <- function(s) {
-  set.seed(s)
-  hidden <- sample(rownames(birds), 60)
-  gaps <- birds
-  gaps[hidden, "Mass"] <- NA
-  off <- impute(gaps, tree300, seed = s, verbose = FALSE)
-  on  <- impute(gaps, tree300, seed = s, verbose = FALSE, gnn = TRUE)
-  truth <- birds[hidden, "Mass"]
-  c(off  = typical_error(completed_data(off)[hidden, "Mass"], truth),
-    on   = typical_error(completed_data(on)[hidden, "Mass"], truth),
-    gate = on$fit$r_cal_gnn[["Mass"]])
-}
-t(sapply(1:5, compare_once))
-```
-
-We ran this separately, because Torch is not available where these pages are built:
-
-| Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
-|---|--:|--:|--:|
-| 1 | 1.35 | 1.37 | 0.7 |
-| 2 | 1.40 | 1.40 | 0 |
-| 3 | 1.49 | 1.49 | 0 |
-| 4 | 1.44 | 1.45 | 0.8 |
-| 5 | 1.52 | 1.52 | 0 |
-
-The network did not help in any of the five sets, although `impute()` warned about a curve in three of them. A typical error of 1.35 means that a prediction is typically wrong by a
-factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network also took longer: about 2 seconds for each fit
-on one processor core, against less than half a second without it.
-
-### Hide what you will really be missing
-
-Our 60 birds were scattered over the tree. If whole species or whole groups are missing in your table, hide those
-instead, because they are harder to predict.
-[Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html) shows
-how. For repeated rows, hide rows in the same pattern as your gaps and add `species_col` and `covariates` to
-both `impute()` calls. The page on
-[several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html) has code for this,
-and you should run several seeds before you judge the network.
-
-<details>
-<summary>The same comparison with cross_validate(), and why it can mislead</summary>
-
-`cross_validate()` hides each measured value once, in groups called folds. It is shorter to write:
-
-```r
-pd <- preprocess_traits(birds, tree300)
-cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              epochs = 100L, gnn = FALSE, verbose = FALSE)
-cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                         epochs = 100L, gnn = TRUE, verbose = FALSE)
-
-keys <- c("trait", "type", "metric")
-comparison <- merge(
-  cv_baseline$summary[, c(keys, "mean", "sd")],
-  cv_gnn$summary[, c(keys, "mean", "sd")],
-  by = keys, suffixes = c("_baseline", "_gnn")
-)
-comparison[comparison$metric == "rmse",
-           c("trait", "mean_baseline", "mean_gnn")]
-```
-
-The error here is the RMSE on the standardised log scale, and lower is better.
-
-| Trait | Baseline | Network |
-|---|--:|--:|
-| Body mass | 0.365 | 0.364 |
-| Wing length | 0.376 | 0.376 |
-
-This looks like a tie. `cross_validate()` leaves the set-aside values out of both fits, and `impute()` does not, so
-the comparison with `impute()` above is the better guide to what you should do with your table.
-
-We used one seed and at most 100 training steps (epochs) here. The default is 500. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.509
-for body mass and 0.535 for wing length, and it was the same with the network. See [`cross_validate()`](../reference/cross_validate.html) for
-all arguments and for what each score means.
-
-</details>
-
-## Turn it on for your table {#turn-on-the-gnn}
-
-[]{#fit-the-default-model}If the comparison favours the network, we add `gnn = TRUE`. This is most likely when one trait follows a curve in another
-(replace the file and column names with your own).
-
-```r
-my_traits <- read_traits("traits.csv", species_col = "species")
-tree <- read_tree("tree.nwk")
-check_pigauto(my_traits, tree)
-
-result_gnn <- impute(my_traits, tree, gnn = TRUE, seed = 1)
-completed_gnn <- completed_data(result_gnn)
-result_gnn$fit$r_cal_gnn          # the gate for each trait
-```
-
-With several rows per species, name the species column, and add your covariates if you have them (they must have no gaps).
-
-```r
-my_rows <- read.csv("measurements.csv")      # columns: species, heat_tolerance, temperature
-traits <- my_rows[c("species", "heat_tolerance")]
-covariates <- my_rows["temperature"]
-tree <- read_tree("tree.nwk")
-# with covariates, every species in the tree needs a row, so cut the tree to your table
-tree <- ape::keep.tip(tree, intersect(tree$tip.label, traits$species))
-check_pigauto(traits, tree, species_col = "species", covariates = covariates)
-
-result_gnn <- impute(traits, tree, species_col = "species", covariates = covariates,
-                     gnn = TRUE, seed = 1)
-```
-
-While it runs, pigauto prints its progress. For one of our bird tables the last lines included these:
-
-```text
-Calibrated gates: Mass=0, Wing.Length=0
-A gate is the weight of the neural network for one column of the prepared data.
-All gates are 0, so the gated network has zero weight. This is not an error.
-```
-
-A gate of 0 means that the network did not help on the values set aside. The fills of that trait are then the same as without the
-network. There is one exception: with several rows per species and a yes/no, ordered, unordered or zero-heavy trait in the table, the model
-under the network is not quite the same, so fills can differ even at a gate of 0. If all gates are 0, leave out `gnn = TRUE` next time, because it only costs time. A gate above 0 means that the
-network did help there. This is encouraging, but the gate comes from few set-aside values, so trust the comparison
-more than the gate.
+[Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html) goes through this step by step, from the first plot to
+the settings, with an example where the network helps and real tables where it does not.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 

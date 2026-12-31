@@ -17,7 +17,7 @@ here takes seconds.
 
 ## Install pigauto
 
-You need version 0.15.0 for this page. It is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
+This page was written for version 0.15.0. That version is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
 0.11.1 from CRAN, which uses an older model and gives other numbers.)
 
 ### Version 0.15.0 from GitHub {#install-from-github}

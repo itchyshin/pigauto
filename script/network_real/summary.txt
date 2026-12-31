@@ -1,0 +1,80 @@
+         set                 trait hidden     off      on   change      t
+  amphibians           body_mass_g     36  1.0003  1.0003   0.0000   0.00
+  amphibians          body_size_mm    323  0.3743  0.3743   0.0000   0.00
+  amphibians          diet_breadth     77  0.1007  0.1007   0.0000   0.00
+  amphibians               diurnal     56  0.0000  0.0000   0.0000   0.00
+  amphibians               habitat    390  0.1283  0.1283   0.0000   0.00
+  amphibians             nocturnal    101  0.0000  0.0000   0.0000   0.00
+       birds beak_length_culmen_mm    400  0.1543  0.1543   0.0000   0.00
+       birds       habitat_density    400  0.3508  0.3501  -0.2074  -1.00
+       birds                mass_g    400  0.2621  0.2621   0.0000   0.00
+       birds             migration    399  0.1748  0.1698  -2.8297  -2.53
+       birds     primary_lifestyle    400  0.1510  0.1510   0.0000   0.00
+       birds        range_size_km2    395  2.5453  2.2497 -11.6437 -13.45
+       birds        tail_length_mm    400  0.1955  0.1955   0.0000   0.00
+       birds      tarsus_length_mm    400  0.1325  0.1325   0.0000   0.00
+       birds         trophic_level    400  0.1573  0.1573   0.0000   0.00
+       birds        wing_length_mm    400  0.0984  0.0984   0.0000   0.00
+ butterflies       flight_duration    307  0.7924  0.7541  -4.8767  -9.92
+ butterflies  n_hostplant_families    233  0.4759  0.4759   0.0000   0.00
+ butterflies        wingspan_lower    169  0.3019  0.3019   0.0000   0.00
+  ectotherms                  Tmax    300  4.8766  4.3916 -10.0377  -8.45
+  ectotherms                  Tmin    257  5.5056  5.4189  -1.6098  -3.66
+     mammals           body_mass_g    344  0.6699  0.6699   0.0000   0.00
+     mammals          diet_breadth    194  0.4928  0.4928   0.0000   0.00
+     mammals           gestation_d    132  0.2521  0.2521   0.0000   0.00
+     mammals       habitat_breadth    273  0.1842  0.1842   0.0000   0.00
+     mammals   head_body_length_mm    187  0.1894  0.1894   0.0000   0.00
+     mammals           litter_size    245  0.3558  0.3558   0.0000   0.00
+     mammals       max_longevity_m     97  0.4430  0.4430   0.0000   0.00
+     mammals        terrestriality    265  0.0611  0.0611   0.0000   0.00
+      plants              height_m     63  1.0819  1.0573  -2.3078  -3.06
+      plants             leaf_area     82  1.8207  1.8162  -0.2636  -1.00
+      plants             seed_mass    212  1.6207  1.6207   0.0000   0.00
+      plants                   sla    111  1.8153  1.7683  -2.4334  -2.22
+      plants          wood_density    155  0.2325  0.2325   0.0000   0.00
+     plumage      lightness_female    400 19.8178 19.8127  -0.0244  -1.00
+     plumage        lightness_male    400 21.3951 21.3951   0.0000   0.00
+ weight cov.off cov.on    sec reps verdict
+   0.00   0.947  0.947  46.05   10    same
+   0.00   0.939  0.939  46.05   10    same
+   0.00      NA     NA  46.05   10    same
+   0.00      NA     NA  46.05   10    same
+   0.07      NA     NA  46.05   10    same
+   0.00      NA     NA  46.05   10    same
+   0.00   0.951  0.951 143.92   10    same
+   0.20      NA     NA 143.92   10    same
+   0.00   0.948  0.948 143.92   10    same
+   0.56      NA     NA 143.92   10    same
+   0.00      NA     NA 143.92   10    same
+   0.80   0.952  0.953 143.92   10   helps
+   0.00   0.958  0.958 143.92   10    same
+   0.00   0.952  0.952 143.92   10    same
+   0.00      NA     NA 143.92   10    same
+   0.00   0.947  0.947 143.92   10    same
+   0.80   0.984  0.947   9.35   10    same
+   0.00   0.952  0.952   9.35   10    same
+   0.00   0.958  0.958   9.35   10    same
+   0.78   0.966  0.953  18.22   10   helps
+   0.43   0.947  0.949  18.22   10    same
+   0.00   0.955  0.955  20.00   10    same
+   0.00      NA     NA  20.00   10    same
+   0.00   0.952  0.952  20.00   10    same
+   0.00      NA     NA  20.00   10    same
+   0.00   0.957  0.957  20.00   10    same
+   0.00   0.985  0.985  20.00   10    same
+   0.00   0.952  0.952  20.00   10    same
+   0.00      NA     NA  20.00   10    same
+   0.27   0.953  0.965  64.79   10    same
+   0.03   0.955  0.954  64.79   10    same
+   0.00   0.959  0.959  64.79   10    same
+   0.17   0.963  0.960  64.79   10    same
+   0.00   0.961  0.961  64.79   10    same
+   0.05   0.959  0.957  45.35   10    same
+   0.00   0.956  0.956  45.35   10    same
+
+helps  same 
+    2    34 
+DONE
+
+[exited with code 0]

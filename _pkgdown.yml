@@ -85,6 +85,8 @@ navbar:
           href: articles/processor-cores.html
         - text: "The neural network"
           href: articles/gnn-architecture.html
+        - text: "Use the network on your data"
+          href: articles/use-the-network.html
         - text: "---------"
         - text: "Look up"
         - text: "Common pitfalls"
@@ -145,6 +147,7 @@ articles:
       - articles/large-tree-imputation
       - articles/processor-cores
       - gnn-architecture
+      - articles/use-the-network
 
   - title: "Look up"
     desc: "Problems and answers, test results, the mathematics, and what is still open."
@@ -184,6 +187,7 @@ reference:
       - far_from_relatives
       - evaluate
       - cross_validate
+      - compare_network
       - evaluate_imputation
       - confusion_matrix
       - calibration_df
