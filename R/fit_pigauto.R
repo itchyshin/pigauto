@@ -41,9 +41,9 @@
 #'   `n_heads`.
 #' @param n_gnn_layers integer or `NULL` (default): graph layers. `NULL` is 2 with `network = "legacy"`;
 #'   with `"columns"`, 1 with several rows per species and 0 otherwise (the network reads the row itself and
-#'   relatives enter through the baseline). With 300 species, one row each, a layer made the error slightly
-#'   larger; with 1000 one layer made it 2 to 7% smaller and took 9 times as long, so `1` may be worth trying on
-#'   large trees. Legacy layers are transformer blocks, or attention layers with their own gate if
+#'   relatives enter through the baseline). Each layer is a transformer block across species. In 7 kinds of simulated
+#'   tables with one row per species, one layer made the error on average 12% larger with 300 species, 7% with 1,000 and 3% with
+#'   3,000, and changed it little with 5,000, so leave it at 0 there. Legacy layers are transformer blocks, or attention layers with their own gate if
 #'   `use_transformer_blocks = FALSE`.
 #' @param n_heads,ffn_mult integers (default `4`): attention heads and feed-forward width multiplier of each graph
 #'   layer; no effect without one. Each head learns the width of a Gaussian distance bias (distances relative to
