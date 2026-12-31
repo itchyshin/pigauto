@@ -25,6 +25,16 @@ compare_methods	verbose	TRUE
 compare_methods	gnn	TRUE
 compare_methods	...	<required>
 compare_methods	threads	NULL
+compare_network	traits	<required>
+compare_network	tree	<required>
+compare_network	species_col	NULL
+compare_network	holdout	c("cell", "species", "clade")
+compare_network	share	0.2
+compare_network	times	5L
+compare_network	seed	1L
+compare_network	verbose	TRUE
+compare_network	...	<required>
+compare_network	threads	NULL
 completed_data	result	<required>
 confusion_matrix	truth	<required>
 confusion_matrix	predicted	<required>

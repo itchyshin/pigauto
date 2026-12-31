@@ -24,13 +24,14 @@
 #' The network is turned on for all traits at once, but it gets a weight of its own for each, often 0.
 #'
 #' @param traits,tree,species_col as in [impute()].
-#' @param hide what to hide in each round: `"cells"` (default), single measured values of each trait; `"species"`, all values of some
-#'   species; `"clades"`, all values of some groups of relatives.
+#' @param holdout what to hide in each round: `"cell"` (default), single measured values of each trait; `"species"`, all values of some
+#'   species; `"clade"`, all values of some groups of relatives.
 #' @param share share of the measured values (or of the species) to hide in each round. Default 0.2.
 #' @param times number of rounds, each with other hidden values. Default 5.
 #' @param seed integer. Round `i` uses `seed + i - 1` for the hidden values and for both fits.
 #' @param verbose logical. Print the round under way?
 #' @param ... passed to [impute()] in both fits, for example `covariates`, `trait_types` or `gnn_fits`. Not `gnn`.
+#' @param threads as in [impute()].
 #' @return A data frame of class `pigauto_comparison` with one row per trait: `trait`, `type`, `hidden` (values hidden per round),
 #'   `error_off`, `error_on`, `change` (in percent; negative is better with the network), `lower_in` (share of the rounds in which the network had the lower error),
 #'   `weight` (mean weight of the network) and `advice`. `attr(x, "rounds")` has the errors of each round.
@@ -44,9 +45,10 @@
 #' compare_network(traits, tree300, covariates = growth_sim["temperature"])
 #' }
 #' @export
-compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", "species", "clades"), share = 0.2, times = 5L,
-                            seed = 1L, verbose = TRUE, ...) {
-  hide <- match.arg(hide)
+compare_network <- function(traits, tree, species_col = NULL, holdout = c("cell", "species", "clade"), share = 0.2, times = 5L,
+                            seed = 1L, verbose = TRUE, ..., threads = NULL) {
+  .local_threads(threads)
+  holdout <- match.arg(holdout)
   args <- list(...)
   if ("gnn" %in% names(args)) stop("Leave out 'gnn': compare_network() fits with and without the network.", call. = FALSE)
   if (!is.null(args$multi_proportion_groups)) stop("compare_network() does not score compositions ('multi_proportion_groups').", call. = FALSE)
@@ -67,12 +69,12 @@ compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", 
     if (verbose) message("Round ", i, " of ", times, "...")
     round_seed <- as.integer(seed + i - 1)
     set.seed(round_seed)
-    hidden <- .hide_known(traits[columns], species, tree, hide, share)
+    hidden <- .hide_known(traits[columns], species, tree, holdout, share)
     gaps <- traits
     for (v in columns) gaps[[v]][hidden[[v]]] <- NA
     # (what impute() says here is about the values hidden above, not about the user's gaps)
     fit <- function(gnn) suppressWarnings(suppressMessages(do.call(impute, c(
-      list(gaps, tree, species_col = species_col, gnn = gnn, seed = round_seed, verbose = FALSE), args))))
+      list(gaps, tree, species_col = species_col, gnn = gnn, seed = round_seed, verbose = FALSE, threads = threads), args))))
     off <- fit(FALSE)
     on <- fit(TRUE)
     map <- off$data$trait_map
@@ -101,7 +103,7 @@ compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", 
                lower_in = lower, weight = mean(x$weight), advice = .network_advice(change, lower))
   }))
   attr(out, "rounds") <- rounds
-  attr(out, "hide") <- hide
+  attr(out, "holdout") <- holdout
   class(out) <- c("pigauto_comparison", "data.frame")
   out
 }
@@ -112,19 +114,19 @@ compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", 
 }
 
 # Rows to hide, for each column.
-.hide_known <- function(traits, species, tree, hide, share) {
-  if (hide == "cells") {
+.hide_known <- function(traits, species, tree, holdout, share) {
+  if (holdout == "cell") {
     return(lapply(traits, function(x) {
       known <- which(!is.na(x))
       known[sample.int(length(known), round(share * length(known)))]
     }))
   }
   present <- unique(species[rowSums(!is.na(traits)) > 0 & species %in% tree$tip.label])
-  if (hide == "species") {
+  if (holdout == "species") {
     out <- sample(present, round(share * length(present)))
   } else {
     tree <- ape::keep.tip(tree, present)
-    if (!ape::is.rooted(tree)) stop("hide = \"clades\" needs a rooted tree.", call. = FALSE)
+    if (!ape::is.rooted(tree)) stop("holdout = \"clade\" needs a rooted tree.", call. = FALSE)
     n_tip <- length(tree$tip.label)
     clades <- .cv_clades(tree$edge, n_tip + 1L, n_tip, max_size = max(2L, floor(share * n_tip / 2)))
     clades <- clades[sample.int(length(clades))]
@@ -148,7 +150,7 @@ compare_network <- function(traits, tree, species_col = NULL, hide = c("cells", 
 #' @export
 print.pigauto_comparison <- function(x, digits = 2, ...) {
   rounds <- attr(x, "rounds")
-  what <- c(cells = "single values", species = "whole species", clades = "groups of relatives")[[attr(x, "hide") %||% "cells"]]
+  what <- c(cell = "single values", species = "whole species", clade = "groups of relatives")[[attr(x, "holdout") %||% "cell"]]
   n <- if (is.null(rounds)) NA else length(unique(rounds$round))
   cat("Error of the fills without and with the network, on the same hidden values (", what, ", ", n, if (identical(n, 1L)) " round" else " rounds", ")\n\n", sep = "")
   print(data.frame(trait = x$trait, hidden = x$hidden, without = round(x$error_off, digits), with = round(x$error_on, digits),

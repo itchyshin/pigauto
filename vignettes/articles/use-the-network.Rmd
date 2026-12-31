@@ -110,8 +110,8 @@ Single hidden values are easy to fill when close relatives are measured. If whol
 instead:
 
 ```r
-compare_network(traits, tree300, covariates = climate, hide = "species")
-compare_network(traits, tree300, covariates = climate, hide = "clades")
+compare_network(traits, tree300, covariates = climate, holdout = "species")
+compare_network(traits, tree300, covariates = climate, holdout = "clade")
 ```
 
 With several rows per species, add `species_col = "species"`, as in `impute()`.

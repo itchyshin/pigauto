@@ -8,19 +8,20 @@ compare_network(
   traits,
   tree,
   species_col = NULL,
-  hide = c("cells", "species", "clades"),
+  holdout = c("cell", "species", "clade"),
   share = 0.2,
   times = 5L,
   seed = 1L,
   verbose = TRUE,
-  ...
+  ...,
+  threads = NULL
 )
 }
 \arguments{
 \item{traits, tree, species_col}{as in \code{\link[=impute]{impute()}}.}
 
-\item{hide}{what to hide in each round: \code{"cells"} (default), single measured values of each trait; \code{"species"}, all values of some
-species; \code{"clades"}, all values of some groups of relatives.}
+\item{holdout}{what to hide in each round: \code{"cell"} (default), single measured values of each trait; \code{"species"}, all values of some
+species; \code{"clade"}, all values of some groups of relatives.}
 
 \item{share}{share of the measured values (or of the species) to hide in each round. Default 0.2.}
 
@@ -31,6 +32,8 @@ species; \code{"clades"}, all values of some groups of relatives.}
 \item{verbose}{logical. Print the round under way?}
 
 \item{...}{passed to \code{\link[=impute]{impute()}} in both fits, for example \code{covariates}, \code{trait_types} or \code{gnn_fits}. Not \code{gnn}.}
+
+\item{threads}{as in \code{\link[=impute]{impute()}}.}
 }
 \value{
 A data frame of class \code{pigauto_comparison} with one row per trait: \code{trait}, \code{type}, \code{hidden} (values hidden per round),

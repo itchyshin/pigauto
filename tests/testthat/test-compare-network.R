@@ -18,14 +18,14 @@ test_that("only measured values are hidden, in the pattern asked for", {
   g <- compare_data()
   g$d$a[1:10] <- NA
   sp <- rownames(g$d)
-  h <- withr::with_seed(1, .hide_known(g$d, sp, g$tree, "cells", 0.2))
+  h <- withr::with_seed(1, .hide_known(g$d, sp, g$tree, "cell", 0.2))
   expect_length(h$a, 10L)
   expect_length(h$f, 12L)
   expect_false(anyNA(g$d$a[h$a]))
   h <- withr::with_seed(1, .hide_known(g$d, sp, g$tree, "species", 0.2))
   expect_length(h$f, 12L)
   expect_setequal(h$a, setdiff(h$f, 1:10))
-  h <- withr::with_seed(1, .hide_known(g$d, sp, g$tree, "clades", 0.2))
+  h <- withr::with_seed(1, .hide_known(g$d, sp, g$tree, "clade", 0.2))
   expect_gte(length(h$f), 12L)
   expect_lte(length(h$f), 18L)
   # hidden groups are clades: far fewer groups than species
