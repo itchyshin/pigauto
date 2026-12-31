@@ -37,7 +37,7 @@
 #' @param ... passed to [impute()] in both fits, for example `covariates`, `trait_types` or `gnn_fits`. Not `gnn`.
 #' @param threads as in [impute()].
 #' @return A data frame of class `pigauto_comparison` with one row per trait: `trait`, `type`, `hidden` (values hidden per round),
-#'   `error_off`, `error_on`, `change` (in percent; negative is better with the network), `lower_in` (share of the rounds in which the network had the lower error),
+#'   `error_off`, `error_on`, `change` (in percent; negative is better with the network, and `Inf` means that only the fills with the network had errors), `lower_in` (share of the rounds in which the network had the lower error),
 #'   `weight` (mean weight of the network) and `advice`. `attr(x, "rounds")` has the errors of each round.
 #' @seealso [impute()], [cross_validate()], which hides every value once, and the page
 #'   [The neural network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html).
@@ -178,7 +178,7 @@ print.pigauto_comparison <- function(x, digits = 2, ...) {
   n <- if (is.null(rounds)) NA else length(unique(rounds$round))
   cat("Error of the fills without and with the network, on the same hidden values (", what, ", ", n, if (identical(n, 1L)) " round" else " rounds", ")\n\n", sep = "")
   print(data.frame(trait = x$trait, hidden = x$hidden, without = round(x$error_off, digits), with = round(x$error_on, digits),
-                   change = ifelse(round(x$change) == 0, "0%", sprintf("%+.0f%%", x$change)), weight = round(x$weight, digits), advice = x$advice, check.names = FALSE), row.names = FALSE)
+                   change = ifelse(is.infinite(x$change), "worse", ifelse(round(x$change) == 0, "0%", sprintf("%+.0f%%", x$change))), weight = round(x$weight, digits), advice = x$advice, check.names = FALSE), row.names = FALSE)
   cat("\nErrors are in standard deviations for numbers, and the share of wrong fills for classes. Lower is better.\n")
   gain <- x$trait[x$advice %in% "use the network"]
   loss <- x$trait[x$change >= 2]
