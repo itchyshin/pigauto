@@ -11,7 +11,7 @@
   before, and the check said `ready`. `multi_impute()` stops with the same message.
 - `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
   the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
-  In simulated tables the slope of a squared term came out about a quarter too small. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
+  In simulated tables the slope of a squared term came out about a quarter too small. The page on regression shows what to do about it. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
 - `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0
