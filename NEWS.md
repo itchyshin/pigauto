@@ -9,6 +9,9 @@
   ([#418](https://github.com/itchyshin/pigauto/issues/418)).
 - `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
   before, and the check said `ready`. `multi_impute()` stops with the same message.
+- `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
+  the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
+  In simulated tables the slope of a squared term came out about a quarter too small. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
 - `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0

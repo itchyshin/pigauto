@@ -1176,8 +1176,22 @@
 
 # `weight`: the calibrated weight of the column network, per latent column. A
 # trait that the network helps to fill needs no warning. NULL without it.
-.warn_curved <- function(data, tree, lambda, weight = NULL) {
-  curved <- tryCatch(.curved_traits(data, tree, lambda), error = function(e) character())
+.warn_curved <- function(data, tree, lambda, weight = NULL, regression = FALSE) {
+  curved <- tryCatch(.curved_traits(data, tree, lambda, either = regression), error = function(e) character())
+  # A regression on completed data sets uses the relation itself. One filled value uses it only through other traits measured in
+  # the same species.
+  if (length(curved) && regression) {
+    warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"), list(message = paste0(
+      "Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "), ". The completed data sets are drawn from a model with straight lines, ",
+      "so a regression that needs the curve (such as one with a squared term) can come out too straight. Plot these traits against the others, ",
+      "and try a transformation such as a log."), call = NULL)))
+    return(invisible())
+  }
+  if (length(curved)) {
+    known <- vapply(data$trait_map, function(tm) !is.na(data$X_scaled[, tm$latent_cols[1L]]), logical(nrow(data$X_scaled)))
+    colnames(known) <- vapply(data$trait_map, function(tm) tm$name, "")
+    curved <- Filter(function(v) any(!known[, v] & rowSums(known) > 0), curved)
+  }
   if (!is.null(weight)) {
     filled <- vapply(data$trait_map, function(tm) any(weight[tm$latent_cols] > 0), logical(1))
     curved <- setdiff(curved, vapply(data$trait_map, function(tm) tm$name, "")[filled])
@@ -1201,7 +1215,8 @@
 # species measured for all of them. An F test of the squares, on contrasts of
 # the tree with the trait's own lambda (so it is fast for large trees), at 1%
 # over all the traits tested. The squares must also explain 5% of what is left.
-.curved_traits <- function(data, tree, lambda) {
+# `either`: also traits without a gap that are curved in a trait with gaps (a regression uses these too).
+.curved_traits <- function(data, tree, lambda, either = FALSE) {
   if (isTRUE(data$multi_obs)) return(character())
   tms <- Filter(function(tm) tm$type %in% c("continuous", "count", "proportion"), data$trait_map)
   # (a trait outside the joint model has no lambda)
@@ -1212,9 +1227,12 @@
   X <- data$X_scaled
   gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0)
   if (!length(gaps)) return(character())
+  open <- gaps
+  if (either) gaps <- seq_along(col)
   # One other trait at a time: tables with many gaps have few complete rows.
   p <- vapply(gaps, function(g) {
-    min(1, vapply(setdiff(seq_along(col), g), function(o) {
+    others <- setdiff(if (g %in% open) seq_along(col) else open, g)
+    min(1, vapply(others, function(o) {
       tryCatch(.curve_p(X[, col[g]], X[, col[o]], tree, lambda[[colnames(X)[col[g]]]]),
                error = function(e) 1)
     }, 0) * (length(col) - 1L))

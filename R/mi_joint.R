@@ -80,6 +80,7 @@
     kept$add(Xk); tick(kept$done)
   })
   .table_notes(traits, data, kept$datasets)
+  .warn_curved(fit_data, tree, lat$fit$lambda, regression = TRUE)
   # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {

@@ -95,7 +95,8 @@ Pool your fits only if all of the following hold.
 - Your analysis uses only traits that were in the table that you filled (and `covariates` that you gave to
   `multi_impute()`), including the outcome, and it is linear in them on the scale used for imputation (`log1p()` for counts, `qlogis()`
   for proportions, and for positive continuous traits `log()`). Squared
-  terms, interactions and variables added later fall outside this route.
+  terms, interactions and variables added later fall outside this route. In 60 simulated tables with 30% gaps, the slope of a squared
+  term came out about a quarter too small. `multi_impute()` warns when it finds a curved relation between numeric traits (after version 0.15.0; one row per species).
 
 pigauto stops with a reason if your table has a trait with too few values. It cannot check the last
 condition, because it never sees your formula. The rules are the same whether the
