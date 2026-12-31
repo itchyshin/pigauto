@@ -4,11 +4,11 @@
 #' and compares the two on the same hidden values. It repeats this several times and gives advice for each trait.
 #'
 #' Hide values in the way your own gaps arose. If all traits of whole species or whole groups of relatives are missing in your table, single
-#' hidden values are easier to fill than your gaps are, so use `holdout = "species"` or `"clade"`.
+#' hidden values are easier to fill than your gaps are, so use `holdout = "species"` (scattered species) or `"clade"` (a whole genus or family).
 #'
 #' Those two hide **all** traits of the chosen species, but not the covariates. If only some traits have gaps, and the others are measured for the same species, they
 #' can miss a real gain: the network cannot use a curve between two traits when both are hidden. Keep `holdout = "cell"` then. Or, if
-#' the measured traits have no gaps at all, give them as `covariates` in place of traits. In 200 tests with a strong curve between two simulated traits
+#' the measured traits have no gaps at all, give them as `covariates` in place of traits, here and in [impute()]. In 200 tests with a strong curve between two simulated traits
 #' and gaps in one of them, the network lowered the error by at least 5% in 194. `"clade"` and `"species"` found none of these, and `"cell"` found 193.
 #'
 #' The error of a number is the root mean square error in standard deviations of the trait (from all its measured values), on the scale that pigauto uses (the log scale

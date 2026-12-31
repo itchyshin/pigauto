@@ -46,11 +46,11 @@ and compares the two on the same hidden values. It repeats this several times an
 }
 \details{
 Hide values in the way your own gaps arose. If all traits of whole species or whole groups of relatives are missing in your table, single
-hidden values are easier to fill than your gaps are, so use \code{holdout = "species"} or \code{"clade"}.
+hidden values are easier to fill than your gaps are, so use \code{holdout = "species"} (scattered species) or \code{"clade"} (a whole genus or family).
 
 Those two hide \strong{all} traits of the chosen species, but not the covariates. If only some traits have gaps, and the others are measured for the same species, they
 can miss a real gain: the network cannot use a curve between two traits when both are hidden. Keep \code{holdout = "cell"} then. Or, if
-the measured traits have no gaps at all, give them as \code{covariates} in place of traits. In 200 tests with a strong curve between two simulated traits
+the measured traits have no gaps at all, give them as \code{covariates} in place of traits, here and in \code{\link[=impute]{impute()}}. In 200 tests with a strong curve between two simulated traits
 and gaps in one of them, the network lowered the error by at least 5\% in 194. \code{"clade"} and \code{"species"} found none of these, and \code{"cell"} found 193.
 
 The error of a number is the root mean square error in standard deviations of the trait (from all its measured values), on the scale that pigauto uses (the log scale
