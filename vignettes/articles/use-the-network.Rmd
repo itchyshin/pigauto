@@ -155,7 +155,7 @@ fills still changed by 4%.
 ## When the answer is "leave it off"
 
 This is the usual answer. We ran the same comparison on eight tables of real species, with the default settings, and fixed the rules before we started. For the first seven we
-took 2,000 species at random (1,969 for heat limits), hid 20% of the measured values of each trait, and repeated this ten times.
+took 2,000 species at random (1,969 for heat limits), hid 20% of the measured values of each trait, and repeated this ten times. (Some of the trees were made from the classification, not from DNA.)
 
 | Table | Traits scored | Helped | Same | Worse |
 |:--|--:|:--|--:|--:|
