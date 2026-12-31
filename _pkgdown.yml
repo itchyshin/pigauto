@@ -85,6 +85,8 @@ navbar:
           href: articles/processor-cores.html
         - text: "The neural network"
           href: articles/gnn-architecture.html
+        - text: "Use the network on your data"
+          href: articles/use-the-network.html
         - text: "---------"
         - text: "Look up"
         - text: "Common pitfalls"

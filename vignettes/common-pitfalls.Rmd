@@ -526,7 +526,7 @@ both[both$metric == "rmse",
 
 Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
 better). The network is not worth its time for these two
-traits. `impute()` gives [the same answer](gnn-architecture.html#compare-the-baseline-with-the-gnn).
+traits. After version 0.15.0, `compare_network()` makes this comparison in one call.
 
 If you expect the network to help (e.g., because one trait follows a curve in another, or in a
 covariate), check two things before you give up on it. First, a warning about a
@@ -535,7 +535,7 @@ change with another seed, so raise `missing_frac` or add species. Second,
 any covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
 should be above 1 for every column.
 
-See also the [full comparison code in the neural network page](gnn-architecture.html#run-and-check-your-own-data).
+See also [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html).
 
 ## Where to go next
 

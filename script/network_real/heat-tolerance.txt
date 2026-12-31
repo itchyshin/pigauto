@@ -1,0 +1,47 @@
+fits 80 of 80 
+fits 80 
+
+         default |           network |  network no layer |            square |  
+                 10                  30                  30                  10 
+               arm   split    sec
+1          default    rows  1.539
+2          network    rows 17.548
+3 network no layer    rows 12.755
+4           square    rows  1.624
+5          default species  1.514
+6          network species 17.872
+7 network no layer species 13.046
+8           square species  1.625
+   split                        arm seed rows  rmse by_species alone
+    rows                    default    1 2661 1.572      1.907 2.256
+    rows                    network    1 2661 1.572      1.907 2.256
+    rows                    network    2 2661 1.572      1.907 2.256
+    rows                    network    3 2661 1.572      1.907 2.256
+    rows          network mean of 3    0 2661 1.572      1.907 2.256
+    rows           network no layer    1 2661 1.607      2.085 2.550
+    rows           network no layer    2 2661 1.577      2.039 2.488
+    rows           network no layer    3 2661 1.563      1.904 2.256
+    rows network no layer mean of 3    0 2661 1.569      1.984 2.399
+    rows                     square    1 2661 1.570      1.909 2.258
+ species                    default    1 2661 2.333      2.328 2.253
+ species                    network    1 2661 2.333      2.328 2.253
+ species                    network    2 2661 2.319      2.308 2.224
+ species                    network    3 2661 2.319      2.314 2.234
+ species          network mean of 3    0 2661 2.323      2.316 2.236
+ species           network no layer    1 2661 2.304      2.267 2.151
+ species           network no layer    2 2661 2.302      2.265 2.152
+ species           network no layer    3 2661 2.298      2.289 2.185
+ species network no layer mean of 3    0 2661 2.296      2.270 2.159
+ species                     square    1 2661 2.346      2.343 2.255
+               arm   split   cov    w
+1          default    rows 0.949 6.10
+2          network    rows 0.949 6.10
+3 network no layer    rows 0.954 6.28
+4           square    rows 0.951 6.09
+5          default species 0.933 8.81
+6          network species 0.933 8.81
+7 network no layer species 0.939 8.81
+8           square species 0.936 8.83
+r1.log
+
+[exited with code 0]

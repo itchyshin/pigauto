@@ -1,6 +1,10 @@
 ---
 title: "Use the neural network on your own data"
 output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Use the neural network on your own data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
 ---
 
 ```{r setup, include=FALSE}
@@ -150,13 +154,44 @@ fills still changed by 4%.
 
 ## When the answer is "leave it off"
 
-REALDATA
+This is the usual answer. We ran the same comparison on eight tables of real species, with the default settings, and fixed the rules before we started. For the first seven we
+took 2,000 species at random (1,969 for heat limits), hid 20% of the measured values of each trait, and repeated this ten times.
+
+| Table | Traits scored | Helped | Same | Worse |
+|:--|--:|:--|--:|--:|
+| Birds, body size and ecology | 10 | Range size: error 12% lower | 9 | 0 |
+| Heat and cold limits of cold-blooded animals | 2 | Upper limit: error 10% lower | 1 | 0 |
+| Butterflies | 3 | None (closest: months in flight, 4.9% lower) | 3 | 0 |
+| Plants, with climate | 5 | None | 5 | 0 |
+| Plumage lightness of birds, with climate | 2 | None | 2 | 0 |
+| Mammals | 8 | None | 8 | 0 |
+| Amphibians | 6 | None | 6 | 0 |
+| Amphibian heat tolerance, several rows per species, with climate and method (2,661 rows) | 1 | None | 1 | 0 |
+
+"Helped" means an error at least 5% lower, and "worse" at least 2% higher, and consistently so (|t| above 2 over the ten repeats). For heat tolerance the rule was 5% lower per row and per species.
+
+Three things stand out:
+
+- **It rarely helps.** That was 2 of 37 traits. Where it helped, the table held latitude and longitude, which can act through curves.
+- **It did no harm.** For 25 of the 36 traits in the first seven tables the weight was 0 every time, so the fills were the same as without the network.
+- **We could not guess it.** We expected the lower limit to gain, because cold depends on latitude, but its error fell by only 1.6%.
+
+So it is worth one run of `compare_network()`, and no more than that. Our scripts and all scores are in
+[script/network_real](https://github.com/itchyshin/pigauto/tree/main/script/network_real).
 
 ## Do I need to tune it?
 
-No. We tried other sizes, training times and a transformer, and gained at most 3%. If you try settings anyway, compare each with
-`compare_network()`, for example `compare_network(traits, tree300, covariates = climate, gnn_fits = 5)`. The best of many
-settings will look better than it is.
+No. We tried other sizes, training times and a transformer, and gained at most 3%.
+
+| Setting | Default | When to change it |
+|:--|:--|:--|
+| `gnn_fits` | 1 | Try 3 or 5 if the fills change with the seed. The error fell by at most 3% with 5 |
+| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With one row per species a layer also turns off the choice of columns |
+| `hidden_dim` (units in each hidden layer) | 64 | Leave it |
+| `epochs` (training steps) | 500 | Lower it only for a quick trial. In our tests the network overfitted with more |
+
+If you try settings anyway, compare each with `compare_network()`, for example
+`compare_network(traits, tree300, covariates = climate, gnn_fits = 5)`. The best of many settings will look better than it is.
 
 ## Where to go next
 

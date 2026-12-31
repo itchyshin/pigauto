@@ -1,3 +1,10 @@
+# pigauto (development version)
+
+- New `compare_network()` hides some of the values you measured, fills them with and without the neural network, and advises for each trait
+  whether to use it. It can hide single values, whole species or groups of relatives.
+- New page [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html). It shows how to decide, with an example where the network helps and
+  eight tables of real species: there it lowered the error clearly for 2 of 37 traits and made none clearly worse.
+
 # pigauto 0.15.0
 
 ## The neural network chooses its columns
