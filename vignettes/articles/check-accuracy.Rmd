@@ -491,7 +491,7 @@ of a species, or `holdout = "clade"` for whole branches.
 
 ### Hide one research group at a time {#hide-groups}
 
-*This needs the development version after 0.15.0.*
+*This needs the development version after 0.15.0 ([how to install it](getting-started.html#install-development)).*
 
 Rows can also belong together because one research group or one site measured them. If one group measures differently, scattered
 hidden values will not show it. Give `row_group` one label for each row, and every fold hides whole groups.

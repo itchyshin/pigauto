@@ -33,6 +33,7 @@
 #' With \code{row_group}, whole groups are put into k folds with similar numbers of rows, partly at random. A group with
 #' many rows can still make its fold larger than the others. A species that only one group measured has no values left when
 #' that group is hidden, so for that species it is also a test of a new species. The scores of each group are in \code{by_group}.
+#' Every trait needs values from at least two species outside the hidden groups. A trait that only one group measured stops the call, so leave it out first.
 #' If the group is also one of the covariates, nothing measured shows the effect of a hidden group, so its intervals can become very wide.
 #'
 #' Where the fits need parts of a phylogenetic graph, \code{cross_validate()} makes
@@ -899,6 +900,8 @@ make_grouped_cv_folds <- function(data, tree, k, seed, holdout) {
   fold
 }
 
+.cv_trait_help <- "Every trait needs measured values outside the hidden groups. Leave this trait out of the table, or hide single values (holdout = \"cell\")."
+
 # Holdout rows are hidden when estimating trait-specific transformations.
 # The original trait types, factor levels, and log-transform choices are
 # treated as an input schema; the numerical scaling is learned per fold.
@@ -915,11 +918,11 @@ prepare_grouped_cv_data <- function(data, splits) {
     cols <- if (tm$type == "multi_proportion") tm$input_cols else tm$name
     observed <- stats::complete.cases(training[, cols, drop = FALSE])
     if (sum(observed) < 2L) {
-      stop("Trait ", sQuote(tm$name), " has fewer than two training observations in a grouped fold.", call. = FALSE)
+      stop("Trait ", sQuote(tm$name), " has fewer than two training observations in a grouped fold. ", .cv_trait_help, call. = FALSE)
     }
     row_species <- if (isTRUE(data$multi_obs)) data$obs_to_species else seq_len(n)
     if (length(unique(row_species[observed])) < 2L) {
-      stop("Trait ", sQuote(tm$name), " has fewer than two training species in a grouped fold.", call. = FALSE)
+      stop("Trait ", sQuote(tm$name), " has fewer than two training species in a grouped fold. ", .cv_trait_help, call. = FALSE)
     }
   }
   standalone <- tmap[vapply(tmap, function(x) x$type != "multi_proportion", logical(1))]

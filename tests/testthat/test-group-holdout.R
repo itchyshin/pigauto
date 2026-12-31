@@ -81,3 +81,10 @@ test_that("wrong group labels are refused", {
   expect_error(cross_validate(pd, z$tree, k = 3L, row_group = rep(c("p", "q"), 100)), "At least three groups")
   expect_warning(pigauto:::.cv_row_group(c(z$lab, "more"), pd), "last row that pigauto uses")
 })
+
+test_that("a trait that only one group measured stops with its name and what to do", {
+  z <- group_table()
+  z$d$only <- ifelse(z$lab == z$lab[1], stats::rnorm(nrow(z$d)), NA)
+  pd <- preprocess_traits(z$d, z$tree, species_col = "species", log_transform = FALSE)
+  expect_error(cross_validate(pd, z$tree, k = 3L, row_group = z$lab, verbose = FALSE), "only.*Leave this trait out of the table")
+})
