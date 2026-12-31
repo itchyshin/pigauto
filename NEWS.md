@@ -2,6 +2,7 @@
 
 - New `compare_network()` hides some of the values you measured, fills them with and without the neural network, and advises for each trait
   whether to use it. It can hide single values, whole species or groups of relatives.
+  The last two hide all traits of a species. If only some traits have gaps, they can miss a real gain. The help page and the new page below say what to use then.
 - New page [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html). It shows how to decide, with an example where the network helps and
   eight tables of real species: there it lowered the error clearly for 2 of 37 traits and made none clearly worse.
 - `cross_validate()` has a new argument `row_group`, with one label per row. It hides all rows of a group together, such as those of one research group,

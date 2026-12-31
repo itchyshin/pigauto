@@ -3,8 +3,13 @@
 #' Hides some of the values you measured, fills them twice with [impute()], once without the network and once with `gnn = TRUE`,
 #' and compares the two on the same hidden values. It repeats this several times and gives advice for each trait.
 #'
-#' Hide values in the way your own gaps arose. If whole species or whole groups of relatives are missing in your table, single
-#' hidden values are easier to fill than your gaps are.
+#' Hide values in the way your own gaps arose. If all traits of whole species or whole groups of relatives are missing in your table, single
+#' hidden values are easier to fill than your gaps are, so use `holdout = "species"` or `"clade"`.
+#'
+#' Those two hide **all** traits of the chosen species, but not the covariates. If only some traits have gaps, and the others are measured for the same species, they
+#' can miss a real gain: the network cannot use a curve between two traits when both are hidden. Keep `holdout = "cell"` then. Or, if
+#' the measured traits have no gaps at all, give them as `covariates` in place of traits. In 200 tests with a strong curve between two simulated traits
+#' and gaps in one of them, the network lowered the error by at least 5% in 194. `"clade"` and `"species"` found none of these, and `"cell"` found 193.
 #'
 #' The error of a number is the root mean square error in standard deviations of the trait (from all its measured values), on the scale that pigauto uses (the log scale
 #' for traits it takes logs of). About 1 is no better than filling in the average. The error of a yes/no trait, a class or an
@@ -28,8 +33,8 @@
 #' The network is turned on for all traits at once, but it gets a weight of its own for each, often 0.
 #'
 #' @param traits,tree,species_col as in [impute()].
-#' @param holdout what to hide in each round: `"cell"` (default), single measured values of each trait; `"species"`, all values of some
-#'   species; `"clade"`, all values of some groups of relatives.
+#' @param holdout what to hide in each round: `"cell"` (default), single measured values of each trait; `"species"`, the values of all traits of some
+#'   species; `"clade"`, the values of all traits of some groups of relatives. If only some of your traits have gaps, see Details before you use the last two.
 #' @param share share of the measured values (or of the species) to hide in each round. Default 0.2.
 #' @param times number of rounds, each with other hidden values. Default 5.
 #' @param seed integer. Round `i` uses `seed + i - 1` for the hidden values and for both fits.
