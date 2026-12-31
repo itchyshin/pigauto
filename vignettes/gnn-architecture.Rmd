@@ -462,6 +462,25 @@ under the network is not quite the same, so fills can differ even at a gate of 0
 network did help there. This is encouraging, but the gate comes from few set-aside values, so trust the comparison
 more than the gate.
 
+### Do you need to change the settings? {#network-settings}
+
+No. We chose the defaults on simulated tables, and the results on this page use them unless we say otherwise. pigauto chooses two things for each trait of your
+table: which columns the network reads (with one row per species) and how much weight it gets. It does not search for the best size or
+training time.
+
+It is a small, ordinary neural network with two hidden layers. The name GNN (graph neural network) fits only when a graph layer, which passes
+information between species, is added.
+
+| Setting | Default | When to change it |
+|:--|:--|:--|
+| `gnn_fits` | 1 | Try 3 or 5 if the fills change with the seed. The error fell by at most 3% with 5 |
+| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With one row per species a layer also turns off the choice of columns |
+| `hidden_dim` (units in each hidden layer) | 64 | Leave it |
+| `epochs` (training steps) | 500 | Lower it only for a quick trial. In our tests the network overfitted with more |
+
+If you do try other settings, compare them on the same hidden values, as [above](#compare-the-baseline-with-the-gnn), with several sets of hidden
+values. The best of many settings tried on few values looks better than it is.
+
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 
 You read the uncertainty outputs in the same way with and without the network. Each answers a different question.
