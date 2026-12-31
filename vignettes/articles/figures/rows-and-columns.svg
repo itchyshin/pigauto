@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 584" width="480" height="584" font-family="Helvetica, Arial, sans-serif" fill="#111">
+<rect width="480" height="584" fill="#fff"/>
+<text x="12" y="28" font-weight="700" font-size="18">Step 1. Joint model: rows and columns</text>
+<text x="12" y="51" font-size="15" fill="#444">Relatives through the tree, traits as straight lines</text>
+<text x="187.0" y="79" font-size="14" text-anchor="middle" fill="#444">Trait 1</text>
+<text x="261.0" y="79" font-size="14" text-anchor="middle" fill="#444">Trait 2</text>
+<text x="335.0" y="79" font-size="14" text-anchor="middle" fill="#444">Trait 3</text>
+<text x="409.0" y="79" font-size="14" text-anchor="middle" fill="#444">Climate</text>
+<line x1="70" y1="101.0" x2="100" y2="101.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="70" y1="131.0" x2="100" y2="131.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="161.0" x2="100" y2="161.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="70" y1="191.0" x2="100" y2="191.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="70" y1="221.0" x2="100" y2="221.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="251.0" x2="100" y2="251.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="70" y1="101.0" x2="70" y2="131.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="116.0" x2="70" y2="116.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="116.0" x2="45" y2="161.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="20" y1="138.5" x2="45" y2="138.5" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="70" y1="191.0" x2="70" y2="221.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="206.0" x2="70" y2="206.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="45" y1="206.0" x2="45" y2="251.0" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="20" y1="228.5" x2="45" y2="228.5" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="20" y1="138.5" x2="20" y2="228.5" stroke="#0072B2" stroke-width="2.5" stroke-linecap="round"/>
+<text x="124" y="106.0" font-size="16" text-anchor="middle" font-weight="400">A</text>
+<text x="124" y="136.0" font-size="16" text-anchor="middle" font-weight="400">B</text>
+<text x="124" y="166.0" font-size="16" text-anchor="middle" font-weight="700">C</text>
+<text x="124" y="196.0" font-size="16" text-anchor="middle" font-weight="400">D</text>
+<text x="124" y="226.0" font-size="16" text-anchor="middle" font-weight="400">E</text>
+<text x="124" y="256.0" font-size="16" text-anchor="middle" font-weight="400">F</text>
+<rect x="152" y="88" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="88" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="88" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="88" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="118" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="118" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="118" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="118" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="148" width="70" height="26" rx="3" fill="#fff" stroke="#111" stroke-width="2"/>
+<text x="187.0" y="167.0" font-size="18" font-weight="700" text-anchor="middle">?</text>
+<rect x="226" y="148" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="148" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="148" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="178" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="178" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="178" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="178" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="208" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="208" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="208" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="208" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="238" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="238" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="238" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="238" width="70" height="26" rx="3" fill="#CFE5F3" stroke="#ccc" stroke-width="1"/>
+<text x="12" y="320" font-weight="700" font-size="18">Step 2. Network: along the row</text>
+<text x="12" y="343" font-size="15" fill="#444">Curves and combinations of the columns that help</text>
+<text x="187.0" y="371" font-size="14" text-anchor="middle" fill="#444">Trait 1</text>
+<text x="261.0" y="371" font-size="14" text-anchor="middle" fill="#444">Trait 2</text>
+<text x="335.0" y="371" font-size="14" text-anchor="middle" fill="#444">Trait 3</text>
+<text x="409.0" y="371" font-size="14" text-anchor="middle" fill="#444">Climate</text>
+<line x1="70" y1="393.0" x2="100" y2="393.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="70" y1="423.0" x2="100" y2="423.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="453.0" x2="100" y2="453.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="70" y1="483.0" x2="100" y2="483.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="70" y1="513.0" x2="100" y2="513.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="543.0" x2="100" y2="543.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="70" y1="393.0" x2="70" y2="423.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="408.0" x2="70" y2="408.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="408.0" x2="45" y2="453.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="20" y1="430.5" x2="45" y2="430.5" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="70" y1="483.0" x2="70" y2="513.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="498.0" x2="70" y2="498.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="45" y1="498.0" x2="45" y2="543.0" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="20" y1="520.5" x2="45" y2="520.5" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="20" y1="430.5" x2="20" y2="520.5" stroke="#bbb" stroke-width="1.5" stroke-linecap="round"/>
+<text x="124" y="398.0" font-size="16" text-anchor="middle" font-weight="400">A</text>
+<text x="124" y="428.0" font-size="16" text-anchor="middle" font-weight="400">B</text>
+<text x="124" y="458.0" font-size="16" text-anchor="middle" font-weight="700">C</text>
+<text x="124" y="488.0" font-size="16" text-anchor="middle" font-weight="400">D</text>
+<text x="124" y="518.0" font-size="16" text-anchor="middle" font-weight="400">E</text>
+<text x="124" y="548.0" font-size="16" text-anchor="middle" font-weight="400">F</text>
+<rect x="152" y="380" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="380" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="380" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="380" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="410" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="410" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="410" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="410" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="440" width="70" height="26" rx="3" fill="#fff" stroke="#111" stroke-width="2"/>
+<text x="187.0" y="459.0" font-size="18" font-weight="700" text-anchor="middle">?</text>
+<rect x="226" y="440" width="70" height="26" rx="3" fill="#FBD9B0" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="440" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="440" width="70" height="26" rx="3" fill="#FBD9B0" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="470" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="470" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="470" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="470" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="500" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="500" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="500" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="500" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="152" y="530" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="226" y="530" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="300" y="530" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<rect x="374" y="530" width="70" height="26" rx="3" fill="#F4F4F4" stroke="#ccc" stroke-width="1"/>
+<text x="335.0" y="458.0" font-size="14" text-anchor="middle" fill="#555">left out</text>
+</svg>

@@ -455,12 +455,32 @@ unless you ask.
 The network is off by default. With `gnn = TRUE` pigauto uses `network = "columns"`, on top of the joint model.
 It can learn a curve, which the joint model cannot.
 
-The network reads one row: its measured traits, a flag for each that says whether it is measured, and the
-covariates. The value being predicted is always hidden. With one row per species each trait has a small network of its
-own. It reads only the columns that help to explain what the joint model missed, so unrelated columns do much less harm.
-pigauto tests every column with a smooth curve. Then it tests columns together (two or three at a time), and tests each column again once the curves of those
-already found are taken out. If no column stands out, it reads all of them when there are at most eight. With several rows per species, one graph layer also
-passes information between related species (`n_gnn_layers`). Five networks are trained, each without one fifth
+pigauto uses both the columns and the rows of your table, in two steps.
+
+![How one gap is filled. The joint model uses the whole table and the tree. The network then reads only the row of that species, and only the columns that help.](figures/rows-and-columns.svg){width=70% alt="A table with six species as rows and four columns: three traits and a covariate. One cell of species C is a gap. Step 1, the joint model, uses all rows, linked by the tree, and all columns, in straight lines. Step 2, the network, reads along the row of species C only: the columns that help this trait, as curves and combinations."}
+
+| | Rows (species) | Columns (traits and covariates) |
+|:--|:--|:--|
+| Joint model, always | Yes: relatives count through the tree | Yes, as straight lines |
+| Network, one row per species | Not directly. It adds to the joint model, which has used the relatives | Yes, as curves and combinations. Each trait has a network of its own, which reads only the columns that help |
+| Network, several rows per species | Yes: one graph layer passes information between related species | Yes: one network for all traits, which reads every column |
+
+**What goes in.** For one gap, the network gets the other traits measured in that row, a flag for each that says whether it is
+measured, and the covariates. The value being predicted is always hidden from it. The weights are learned from all species.
+
+**Which columns are read.** With one row per species, pigauto first asks which columns help to explain what the joint model missed in a trait:
+
+1. It tests each column alone, with a smooth curve and by whether it is measured.
+2. It tests two and three columns together, for effects that show only in combination.
+3. It takes out the curves of the columns found, and tests the others again. This also finds a related trait that matters by where it is missing.
+4. It tests what all columns share, for a cause that shows a little in each.
+
+A column that passes one of these tests is read. If none does, all are read when there are at most eight. Otherwise the trait gets no network.
+
+**What is inside.** Each network has two hidden layers of 64 units (`hidden_dim`) and trains for 500 steps (`epochs`).
+With several rows per species a graph layer follows: a transformer block in which each species attends to the others, more to close relatives (`n_gnn_layers`).
+
+Five networks are trained, each without one fifth
 of the measured values, on baselines fitted without those values. What they add to the baseline is averaged:
 
 $$
