@@ -5,8 +5,9 @@
 #' This diagnostic is independent of [impute()] and [multi_impute()].
 #'
 #' @param traits Data frame with one row per species and species names as row
-#'   names. Include only the traits of interest. Each species must be on the tree.
-#' @param tree Rooted `phylo` tree with unique tip labels and positive branch lengths.
+#'   names. Include only the traits of interest. Species that are not on the tree are left out, with a message.
+#' @param tree `phylo` tree with unique tip labels and branch lengths of zero or more, as in [impute()]. A
+#'   tree without a root is read from its first node, and a branch of length zero counts as a very short one.
 #' @param trait_types Named character vector of optional overrides,
 #'   `"continuous"` or `"binary"`. Logical and two-level unordered factors are
 #'   binary. Numeric measurements are continuous. Explicitly declare numeric
@@ -60,18 +61,22 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = TRUE)
       .row_names_info(traits) < 0L) {
     stop("Supply a data frame with species row names and unique trait names.", call. = FALSE)
   }
-  if (!inherits(tree, "phylo") || !ape::is.rooted(tree) ||
-      anyNA(tree$tip.label) || any(!nzchar(tree$tip.label)) || anyDuplicated(tree$tip.label) ||
-      length(tree$edge.length) != nrow(tree$edge) ||
-      any(!is.finite(tree$edge.length) | tree$edge.length <= 0)) {
-    stop("Supply a rooted phylo tree with unique tips and positive branch lengths.",
-         call. = FALSE)
+  if (!inherits(tree, "phylo") || anyNA(tree$tip.label) || any(!nzchar(tree$tip.label)) ||
+      anyDuplicated(tree$tip.label)) {
+    stop("Supply a phylo tree with unique tip labels.", call. = FALSE)
   }
+  .mip_check_branches(tree)
+  # phylolm stops at sister species without any branch between them (floor as in .mip_build_Qc()).
+  depth <- ape::node.depth.edgelength(tree)[seq_along(tree$tip.label)]
+  tree$edge.length <- pmax(tree$edge.length, 1e-9 * min(depth[depth > 0]))
   species <- .as_species_names(attr(traits, "row.names"))
   unmatched <- setdiff(species, tree$tip.label)
+  if (length(unmatched) == length(species)) stop("No species of `traits` is on the tree.", call. = FALSE)
   if (length(unmatched)) {
-    stop("Species missing from tree: ", paste(utils::head(unmatched, 5), collapse = ", "),
-         call. = FALSE)
+    message("Left out, because they are not on the tree: ", length(unmatched), " of ", length(species), " species (",
+            .first_names(unmatched), ").")
+    traits <- traits[species %in% tree$tip.label, , drop = FALSE]
+    species <- .as_species_names(attr(traits, "row.names"))
   }
   if (!is.null(trait_types) &&
       (!is.character(trait_types) || is.null(names(trait_types)) ||
@@ -138,6 +143,7 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = TRUE)
   warnings <- character()
   fit <- tryCatch(withCallingHandlers({
     subtree <- ape::keep.tip(tree, rownames(data))
+    if (!ape::is.rooted(subtree)) subtree$root.edge <- 0      # (phylolm then starts at the first node)
     if (binary) {
       phylolm::phyloglm(value ~ 1, data, subtree, method = "logistic_MPLE")
     } else {

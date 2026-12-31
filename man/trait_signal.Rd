@@ -8,9 +8,10 @@ trait_signal(traits, tree, trait_types = NULL, log_transform = TRUE)
 }
 \arguments{
 \item{traits}{Data frame with one row per species and species names as row
-names. Include only the traits of interest. Each species must be on the tree.}
+names. Include only the traits of interest. Species that are not on the tree are left out, with a message.}
 
-\item{tree}{Rooted \code{phylo} tree with unique tip labels and positive branch lengths.}
+\item{tree}{\code{phylo} tree with unique tip labels and branch lengths of zero or more, as in \code{\link[=impute]{impute()}}. A
+tree without a root is read from its first node, and a branch of length zero counts as a very short one.}
 
 \item{trait_types}{Named character vector of optional overrides,
 \code{"continuous"} or \code{"binary"}. Logical and two-level unordered factors are

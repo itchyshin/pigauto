@@ -259,6 +259,22 @@ sum to 1 (within 1%).
   the logging off for the whole trait. If only a few values do so, a message names their
   species.
 
+### A trait that only some species have {#only-some-species}
+
+Wood density exists only in woody plants. Do not write 0 for the herbs: pigauto would read it as a very low density and fill gaps in woody
+plants with values that are too low. Write `NA` for the herbs, keep the yes/no trait in the table, and fill all traits together. Then empty the
+values that do not apply (here `herbaceous` is `TRUE` or `FALSE`):
+
+```{r only-some-species, eval=FALSE}
+traits$wood_density[which(traits$herbaceous)] <- NA
+filled <- completed_data(impute(traits, tree))
+filled$wood_density[filled$herbaceous] <- NA      # or 0, if your analysis needs it
+```
+
+After `multi_impute()`, do the last step in every completed data set. In 60 simulated tables (400 species, 40% herbs), the typical error in the
+wood density of woody plants was 0.11 on the log scale with `NA`, and 0.20 with zeros. Where the growth form was missing too, it was 0.11 and 0.52. Filling the
+woody plants alone gave the same error (0.11), but leaves out every species whose growth form is unknown.
+
 ## Read the results for each type
 
 `filled$prediction` holds more than the filled values, and what you can use

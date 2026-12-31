@@ -9,6 +9,9 @@
   ([#418](https://github.com/itchyshin/pigauto/issues/418)).
 - `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
   before, and the check said `ready`. `multi_impute()` stops with the same message.
+- The page on mixed traits shows how to fill a trait that only some species have, such as wood density.
+- `trait_signal()` takes the same trees and tables as `impute()`: branches of length zero and trees without a root no longer stop it, and species that are not on the
+  tree are left out with a message ([#419](https://github.com/itchyshin/pigauto/issues/419)).
 - `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
   the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
   In simulated tables the slope of a squared term came out about a quarter too small. The page on regression shows what to do about it. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
