@@ -17,7 +17,7 @@ under other conditions, and better for species you never measured. The [table ne
 out your case.
 
 *For tables with several rows per species. You need version 0.14.0 or later
-(`pak::pak("itchyshin/pigauto@v0.14.0")`), and the `lme4`
+(`pak::pak("itchyshin/pigauto@v0.15.0")`), and the `lme4`
 package. The code runs in under a minute. The neural network section is optional and
 needs one more download.*
 
@@ -284,7 +284,7 @@ The default draws a straight line for temperature, and here that is the truth. I
 curve, a straight line is wrong. pigauto has an optional neural network that reads the covariates row
 by row and can learn a curve. It needs Torch, which you install once with `torch::install_torch()`.
 We did not run this block when building the page; the output below is saved from our own run with
-the development version (about 10 seconds for each fit).
+a version shortly before 0.15.0 (about 10 seconds for each fit).
 
 ```{r network, eval=FALSE, purl=FALSE}
 options(pigauto.device = "cpu")   # avoids errors on Macs with Apple silicon
@@ -357,7 +357,7 @@ The network was better than a straight line in all ten tables, but adding the sq
 still in all ten, and it was faster. So if you can guess the shape, add a squared column to `covariates`. If you cannot, or if
 many covariates act together, try the network. In a larger test (600 tables of 100 species with five rows each) the network cut the error
 by 49% to 53% when the effect was a peak or a U shape, and it changed nothing when the effect was straight
-([results](gnn-architecture.html#new-network-results)). In the development version each fit took about 11 seconds on one processor core.
+([results](gnn-architecture.html#new-network-results)). In version 0.15.0 each fit took about 11 seconds on one processor core.
 
 When the network has weight, its fills can change with the seed. So do not judge it from one fit. We
 recommend several seeds, compared on the same hidden rows.

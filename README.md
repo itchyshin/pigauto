@@ -23,11 +23,11 @@ ordered states, proportions, counts with many zeros, and compositions (such as d
 
 ```r
 # install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.14.0")
+pak::pak("itchyshin/pigauto@v0.15.0")
 packageVersion("pigauto")
 ```
 
-This page is about version 0.14.0, which is on GitHub. It contains C++ code, so R needs a C++ compiler to
+This page is about version 0.15.0, which is on GitHub. It contains C++ code, so R needs a C++ compiler to
 install it: Rtools on Windows, the Command Line Tools on a Mac (`xcode-select --install`). CRAN
 (`install.packages("pigauto")`) still has version 0.11.1, which uses older methods and gives other numbers.
 For the newest code, use `pak::pak("itchyshin/pigauto")`. What changed is in the
@@ -274,7 +274,7 @@ first.
 
 ## Advanced controls
 
-Most users can keep the defaults. `gnn = TRUE` adds an optional graph neural network. Try it when a trait follows a
+Most users can keep the defaults. `gnn = TRUE` adds an optional neural network. Try it when a trait follows a
 curve in another trait (`impute()` warns when it finds one) or in a covariate, or when covariates act together. It
 needs `torch::install_torch()` once ([when it helps](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#when-is-the-gnn-worth-trying)).
 See `?impute` before you change how the model is fitted. `trait_model = "older"`, and the settings that only the

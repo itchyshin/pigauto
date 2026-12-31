@@ -20,7 +20,7 @@ between opening the files and writing the Methods? Here we go the whole way with
 one table of 300 birds, and finish with a filled table that marks every filled cell
 and a Methods paragraph to adapt.
 
-*For readers who have [filled a first gap](getting-started.html). You need version 0.14.0
+*For readers who have [filled a first gap](getting-started.html). You need version 0.14.0 or later
 ([how to install it](getting-started.html#install-from-github)). All the code
 runs in under a minute.*
 

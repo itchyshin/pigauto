@@ -16,7 +16,7 @@ How wrong are the filled values in *your* table? Your own measurements can tell 
 pigauto predict them, and compare. This shows how large the errors are, how often the intervals catch the truth, and
 whether to use the filled values at all.
 
-*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later
 ([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
 tables. The code on this page runs in about a minute, and the neural network stays off.*
 

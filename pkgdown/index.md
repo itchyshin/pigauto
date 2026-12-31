@@ -9,7 +9,7 @@ measurements, counts, yes/no traits and categories.
 You need a trait table and a tree with the same species names. The simplest
 table has one row per species, but
 [repeated measurements](articles/repeated-measurements.html)
-also work. Install version 0.14.0 from GitHub with `pak::pak("itchyshin/pigauto@v0.14.0")`
+also work. Install version 0.15.0 from GitHub with `pak::pak("itchyshin/pigauto@v0.15.0")`
 ([details](https://github.com/itchyshin/pigauto#installation)). CRAN still has the older 0.11.1.
 
 This example hides one bird's body mass (300.7 g) and fills it from its

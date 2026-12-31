@@ -16,7 +16,7 @@ leave out the incomplete species, but you would then lose the traits you did mea
 does pigauto do with such gaps instead? We show this with two values that we hid in a table of 300
 birds, and then help you choose a page to read next.
 
-*For anyone new to pigauto. The example needs version 0.14.0 ([how to install it](getting-started.html#install-from-github)).
+*For anyone new to pigauto. The example needs version 0.14.0 or later ([how to install it](getting-started.html#install-from-github)).
 Ten minutes to read, a few seconds to run.*
 
 pigauto fills gaps with **predictions**. Its prediction intervals were tested mainly in
@@ -284,9 +284,8 @@ towards zero. This route is experimental: [which imputations can be pooled](mult
 
 ## Which version do you need? {#which-version}
 
-Take version 0.14.0, which most of these tutorials need
-([how to install it](getting-started.html#install-from-github)). Three need the newest code:
-[what to measure next](what-to-measure-next.html), [plots](visualisation.html) and the `growth_sim` example of
+Take version 0.15.0 ([how to install it](getting-started.html#install-from-github)). Most of these tutorials also work with
+version 0.14.0. Three do not: [what to measure next](what-to-measure-next.html), [plots](visualisation.html) and
 [the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. CRAN still has version
 0.11.1, which uses older methods and gives other numbers ([changelog](https://itchyshin.github.io/pigauto/news/index.html)).
 
@@ -312,7 +311,7 @@ Other jobs take longer:
 - **Several completed data sets for a regression:** 20 completed data sets of 300 species and four numeric traits took 0.6 seconds on one
   core of a Linux server. With numbers only, the number of data sets changes this little. With
   yes/no traits or classes it takes several times as long as `impute()`: about 1.7 minutes for 10,000 species and four mixed traits.
-- **The neural network:** in the development version, 3 to 20 seconds per fit for 100 to 3,000 species and two to seven traits on one
+- **The neural network:** in version 0.15.0, 3 to 25 seconds per fit for 100 to 3,000 species and two to seven traits on one
   processor core, against 0.2 to 10 seconds without it. With 10,000 species it took about 1 minute, or 7 seconds on a graphics card
   ([all times](gnn-architecture.html#how-long-it-takes)).
 - **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
