@@ -187,7 +187,7 @@ No. We tried other sizes, training times and a transformer, and gained at most 3
 | Setting | Default | When to change it |
 |:--|:--|:--|
 | `gnn_fits` | 1 | Try 3 or 5 if the fills change with the seed. The error fell by at most 3% with 5 |
-| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With one row per species a layer also turns off the choice of columns |
+| `n_gnn_layers` (graph layers) | 0 with one row per species, 1 with several | Leave it. With several rows per species, the layer lowered the error by up to 8% where the effect of a covariate differed among species along the tree. With one row per species it did not help |
 | `hidden_dim` (units in each hidden layer) | 64 | Leave it |
 | `epochs` (training steps) | 500 | Lower it only for a quick trial. In our tests the network overfitted with more |
 
