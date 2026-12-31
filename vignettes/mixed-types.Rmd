@@ -275,6 +275,10 @@ After `multi_impute()`, do the last step in every completed data set. In 60 simu
 wood density of woody plants was 0.11 on the log scale with `NA`, and 0.20 with zeros. Where the growth form was missing too, it was 0.11 and 0.52. Filling the
 woody plants alone gave the same error (0.11), but leaves out every species whose growth form is unknown.
 
+Do not worry if most of the column becomes `NA`. Such a zero says only that the plant is a herb, and the yes/no trait already says that. With 80% herbs the error was still
+0.11 with `NA`, and 0.36 with zeros (1.04 where the growth form was missing). Before you remove the zeros, make sure that the yes/no trait is filled in for those
+species. Keep a zero that was measured, such as no spines on a plant that could have them.
+
 ## Read the results for each type
 
 `filled$prediction` holds more than the filled values, and what you can use
