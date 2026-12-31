@@ -143,7 +143,11 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = TRUE)
   warnings <- character()
   fit <- tryCatch(withCallingHandlers({
     subtree <- ape::keep.tip(tree, rownames(data))
-    if (!ape::is.rooted(subtree)) subtree$root.edge <- 0      # (phylolm then starts at the first node)
+    subtree$root.edge <- 0      # (phylolm then starts at the first node, also without a root)
+    inner <- subtree$edge[, 2L] > length(subtree$tip.label)
+    if (!any(subtree$edge.length[inner] > 1e-8 * max(subtree$edge.length))) {
+      stop("These species share no branch of the tree, so it says nothing about the signal.", call. = FALSE)
+    }
     if (binary) {
       phylolm::phyloglm(value ~ 1, data, subtree, method = "logistic_MPLE")
     } else {

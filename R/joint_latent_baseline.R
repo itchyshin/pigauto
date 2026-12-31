@@ -1181,10 +1181,12 @@
   # A regression on completed data sets uses the relation itself. One filled value uses it only through other traits measured in
   # the same species.
   if (length(curved) && regression) {
+    curved <- unique(curved)      # (a composition has several columns)
     warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"), list(message = paste0(
       "Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "), ". The completed data sets are drawn from a model with straight lines, ",
       "so a regression that needs the curve (such as one with a squared term) can come out too straight. Plot these traits against the others, ",
-      "and try a transformation such as a log. If your regression has a squared term, see \"A squared term\" in the article 'Regression with filled traits'."), call = NULL)))
+      "and try a transformation such as a log. If your regression has a squared term, see \"A squared term\" in the article 'Regression with filled traits' ",
+      "(nothing more to do if the square is already a trait of its own)."), call = NULL)))
     return(invisible())
   }
   if (length(curved)) {

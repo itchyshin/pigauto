@@ -115,11 +115,13 @@ mi <- multi_impute(traits, tree, m = 50, log_transform = FALSE)
 # then use x and x2 in the regression: y ~ x + x2
 ```
 
-Use the filled `x2` as it is, although it is not exactly the square of the filled `x`. `log_transform = FALSE` keeps the square on its own scale. With this column
+Use the filled `x2` as it is, although it is not exactly the square of the filled `x`. `log_transform = FALSE` keeps the square on its own scale, but it applies to the whole table. So first
+take the log of traits such as body mass yourself, or they can be filled with negative values. If your regression uses `log(x)`, square `log(x)`. With this column
 the mean slope was 0.50, and 93% to 98% of the 95% intervals held the true value. We tested one shape of curve. When the gaps in `x` depended on `y`, the slope became too steep (0.59) and only
 63% of the intervals held the true value, so do not use it there without a check on simulated data.
 
-After version 0.15.0, `multi_impute()` warns when it finds a curved relation between numeric traits (one row per species).
+After version 0.15.0, `multi_impute()` warns when it finds a curved relation between numeric traits (one row per species). The warning also appears
+after you have added the square. You then need to do nothing more.
 
 ::: {#pooling-validation}
 

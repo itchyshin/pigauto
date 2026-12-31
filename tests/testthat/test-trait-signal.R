@@ -93,6 +93,13 @@ test_that("trait signal takes the trees and tables that impute() takes (#419)", 
   loose <- ape::unroot(tree)
   expect_false(ape::is.rooted(loose))
   expect_equal(signal(x, loose)$estimate, exact(x, loose), tolerance = 1e-4)
+  below <- tree
+  below$root.edge <- 1
+  expect_equal(signal(x, below), signal(x, tree))
+  star <- ape::stree(120)
+  star$edge.length <- rep(1, 120)
+  star$tip.label <- tree$tip.label
+  expect_equal(signal(x, star)[c("estimate", "status")], data.frame(estimate = NA_real_, status = "failed"))
   # Species that are not on the tree.
   more <- rbind(x, data.frame(y = 1:2, row.names = c("new1", "new2")))
   expect_message(out <- signal(more, tree), "not on the tree: 2 of 122 species \\(new1, new2\\)")
