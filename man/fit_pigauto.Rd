@@ -114,9 +114,9 @@ epoch with attention layers (with transformer blocks it only changes the random 
 
 \item{n_gnn_layers}{integer or \code{NULL} (default): graph layers. \code{NULL} is 2 with \code{network = "legacy"};
 with \code{"columns"}, 1 with several rows per species and 0 otherwise (the network reads the row itself and
-relatives enter through the baseline). Each layer is a transformer block across species. In 7 kinds of simulated
-tables with one row per species, one layer made the error on average 12\% larger with 300 species, 7\% with 1,000 and 3\% with
-3,000, and changed it little with 5,000, so leave it at 0 there. Legacy layers are transformer blocks, or attention layers with their own gate if
+relatives enter through the baseline). Each layer is a transformer block across species. With one row per species a layer also turns off
+the choice of columns. In 7 kinds of simulated tables the two changes together made the error on average 12\% larger
+with 300 species, 7\% with 1,000 and 3\% with 3,000, and changed it little with 5,000, so leave it at 0 there. Legacy layers are transformer blocks, or attention layers with their own gate if
 \code{use_transformer_blocks = FALSE}.}
 
 \item{gate_cap}{numeric (default \code{0.8}): upper limit of the weight of the network. With \code{gnn = TRUE} above 0
