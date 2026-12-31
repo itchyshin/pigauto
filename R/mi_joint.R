@@ -424,7 +424,7 @@
 # (an error of its own class: multi_impute_trees() goes on when only some trees lack the species with gaps)
 .stop_no_gaps <- function() {
   stop(structure(class = c("pigauto_no_gaps", "error", "condition"), list(call = NULL,
-    message = "multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.")))
+    message = "multi_impute(): no missing cells to impute; every trait cell of the species on the tree is observed. A species that is not on the tree cannot be filled.")))
 }
 
 .no_chains <- "The accurate draws of the covariances could not be made for this table. The quick ones of profile_precision = \"fast\" are used."

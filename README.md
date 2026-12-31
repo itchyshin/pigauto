@@ -122,6 +122,7 @@ row names, so run `traits <- as.data.frame(traits)` first. The bundled table nee
 traits <- avonet300
 rownames(traits) <- traits$Species_Key
 traits$Species_Key <- NULL
+tree <- tree300
 ```
 
 ### When data and tree species names do not match
@@ -151,7 +152,8 @@ You do not need rows for the other tips
 ## Tell pigauto what each trait is
 
 pigauto guesses the type of a trait from its column class. You can see each guess
-in `check$traits`, and you declare the type when the class is not enough.
+in `check$traits`, and you declare the type when the class is not enough. The code from here on is a set of separate
+templates: replace the column and file names with your own, and use only the ones you need.
 
 | Your trait | Column in R | What you declare |
 |---|---|---|

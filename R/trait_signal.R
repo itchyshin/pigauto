@@ -106,7 +106,7 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = TRUE)
     observed <- !is.na(x)
     values <- as.numeric(x[observed])
     if (any(!is.finite(values))) stop("Expected finite values for ", nm, call. = FALSE)
-    if (binary && !all(values %in% 0:1)) stop("Expected 0 or 1 for ", nm, call. = FALSE)
+    if (binary && !all(values %in% 0:1)) stop("Expected 0 or 1 for ", nm, ".", .two_number_hint(values), call. = FALSE)
     logged <- !binary && log_transform
     if (logged && auto_log) {
       logged <- length(values) > 0L && all(values > 0)

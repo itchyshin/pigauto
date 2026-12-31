@@ -11,7 +11,7 @@
 #' @param k integer.  Number of folds, at least 3 (default 5). Each replicate
 #'   uses one fold for testing, the next for validation and the rest for
 #'   training.
-#' @param seeds optional integer vector. Seeds for replicate runs. The default
+#' @param seeds optional integer vector. Seeds for replicate runs, each used once. The default
 #'   \code{NULL} performs one run using the current RNG stream. Cells are
 #'   assigned to folds by position, so the folds of a seed also depend on the
 #'   order of the tree tips.
@@ -169,8 +169,12 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
-    if (!is.numeric(seeds) || anyNA(seeds) || any(!is.finite(seeds))) {
-      stop("`seeds` must be NULL or a finite numeric vector.", call. = FALSE)
+    if (!is.numeric(seeds) || !length(seeds) || any(!is.finite(seeds))) {
+      stop("`seeds` must be NULL or one or more whole numbers.", call. = FALSE)
+    }
+    if (anyDuplicated(seeds)) {
+      warning("The same seed gives the same folds, so each value in `seeds` is used once.", call. = FALSE)
+      seeds <- unique(seeds)
     }
     seeds <- as.list(as.integer(seeds))
   }
@@ -201,6 +205,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   all_conformal <- list()
   all_assignments <- list()
   all_groups <- list()
+  empty <- list()                # (per repeat: the folds in which a trait has no measured value)
 
   for (rep_i in seq_along(seeds)) {
     seed <- seeds[[rep_i]]
@@ -210,6 +215,11 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       cell = make_cv_folds(X_scaled, k, seed, trait_map),
       group = .cv_group_folds(X_scaled, row_group, k, seed),
       make_grouped_cv_folds(data, tree, k, seed, holdout))
+    traits_in <- lapply(folds, function(cells) unique((cells - 1L) %/% n + 1L))
+    empty[[rep_i]] <- vapply(trait_map, function(tm) {
+      if (all(is.na(X_scaled[, tm$latent_cols[1L]]))) return(0L)
+      sum(!vapply(traits_in, function(j) any(tm$latent_cols %in% j), logical(1)))
+    }, integer(1))
     if (holdout == "group") {
       all_assignments[[rep_i]] <- data.frame(rep = rep_i, attr(folds, "groups"), stringsAsFactors = FALSE)
     } else if (holdout != "cell") {
@@ -303,6 +313,14 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
           .cv_score_groups(pred, fold_truth, splits, fold_trait_map, row_group, fold_i, rep_i)
       }
     }
+  }
+
+  empty <- Reduce(`+`, empty)
+  if (any(empty > 0L)) {
+    warning("Some folds hold no measured value of a trait, so its score rests on fewer folds: ",
+            paste(paste0(vapply(trait_map, `[[`, "", "name"), " (", empty, " of ", k * length(seeds), " folds empty)")[empty > 0L],
+                  collapse = ", "),
+            ". Use a smaller `k`.", call. = FALSE)
   }
 
   # Combine results

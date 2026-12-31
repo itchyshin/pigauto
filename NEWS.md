@@ -15,6 +15,8 @@
 - `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
   the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
   In simulated tables the slope of a squared term came out about a quarter too small. The page on regression shows what to do about it. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
+- `cross_validate()` stops when `seeds` is empty, uses a repeated seed once with a warning, and warns when some folds hold no value of a trait. Before, a repeated seed counted the same folds twice.
+- Clearer messages for a column without a name, for a yes/no trait coded 1 and 2, and for a table whose only gaps are in species that are not on the tree.
 - `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0

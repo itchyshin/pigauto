@@ -525,7 +525,7 @@ both[both$metric == "rmse",
 #> 6 Wing.Length     0.3756967  0.06964146 0.3756967 0.06964146
 ```
 
-Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
+The error was 0.365 without and 0.364 with the network for mass, and 0.376 in both for wing length (lower is
 better). The network is not worth its time for these two
 traits. After version 0.15.0, `compare_network()` makes this comparison in one call.
 

@@ -220,14 +220,14 @@ check
 check$species$data_only$names
 ```
 
-To try this code before you have your own files, use the two small files that come with pigauto:
+To see what these files look like, read the two small ones that come with pigauto. They get names of their own, so your table stays as it is:
 
 ```{r example-files}
 csv <- system.file("extdata", "novice_traits.csv", package = "pigauto")
 nwk <- system.file("extdata", "novice_tree.nwk", package = "pigauto")
-my_traits <- read_traits(csv, species_col = "species")
-my_tree <- read_tree(nwk)
-check_pigauto(my_traits, my_tree)
+example_traits <- read_traits(csv, species_col = "species")
+example_tree <- read_tree(nwk)
+check_pigauto(example_traits, example_tree)
 ```
 
 This table has only eight species, so the check adds notes about traits with few measured values.
