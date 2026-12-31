@@ -39,7 +39,7 @@ network can learn a curve.
 | A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
 | Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
 | One trait follows a curve, among many traits | Error 7% to 31% lower with 16 traits (300 or 1,000 species), and 1% to 9% lower when half of the traits follow curves. From version 0.15.0 on | Try it, and compare. pigauto itself leaves out the traits that do not help |
-| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 25 seconds in place of 0.2 to 10 | Leave it off |
+| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 46 seconds in place of 0.2 to 10 | Leave it off |
 
 ## An example where the network helps {#example-covariates}
 
@@ -226,15 +226,15 @@ less noise was left:
 ### How long it takes
 
 Version 0.15.0 trains the networks of a fit together, in compiled code. That made small tables about ten times as fast as in version 0.14.0. These are times for
-one fit on one computer. Most are single runs:
+one fit. For the rows with a range we timed several fits on two busy servers:
 
 | Table | Without the network | With the network, one processor core | With the network, graphics card |
 |:--|--:|--:|--:|
 | 300 species, two traits | 0.2 s | 3 s | 2 to 5 s |
-| 300 birds, seven traits | 6 to 9 s | 16 to 24 s | 17 s |
+| 300 birds, seven traits | 7 to 10 s | 32 to 46 s | 33 s |
 | 100 species with five rows each, one trait and a covariate | 0.3 s | 11 s | 13 s |
-| 3,000 species, two traits | 0.6 s | 12 s | 4 s |
-| 10,000 species, two traits | 1 s or less | 65 s | 7 s |
+| 3,000 species, two traits | 0.6 s | 17 to 48 s | 4 s |
+| 10,000 species, two traits | 1 to 2 s | 1 to 3 minutes | 8 s |
 
 With many traits it takes longer, because every trait has a network of its own: with 16 traits about 1 minute for 300 species and 2 to 3 minutes for 1,000.
 A graphics card (NVIDIA RTX PRO 6000 here) pays off for large trees. For a few hundred species one core is as good.
