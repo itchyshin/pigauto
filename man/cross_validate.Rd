@@ -118,6 +118,7 @@ Additional arguments are ignored by this print method.
 With \code{row_group}, whole groups are put into k folds with similar numbers of rows, partly at random. A group with
 many rows can still make its fold larger than the others. A species that only one group measured has no values left when
 that group is hidden, so for that species it is also a test of a new species. The scores of each group are in \code{by_group}.
+If the group is also one of the covariates, nothing measured shows the effect of a hidden group, so its intervals can become very wide.
 
 Where the fits need parts of a phylogenetic graph, \code{cross_validate()} makes
 them once, shares them across folds and uses
