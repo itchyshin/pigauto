@@ -266,7 +266,9 @@ Suppose we know the wing length of most birds in a tree, but not of one species.
 traits of that species. This first answer, which pigauto always makes, is the **baseline**.
 
 If you turn on the network, it makes a second prediction for the same gap. A network can learn
-patterns that the baseline cannot describe, for example a curved effect of temperature. To decide how
+patterns that the baseline cannot describe, for example a curved effect of temperature. With one row per species it reads only the other
+values of that species, because the baseline has already used the relatives ([a figure of what each step
+reads](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-neural-network)). To decide how
 much to listen to each prediction, pigauto tests both on measured values that it had set aside, and gives
 each a weight (the weight on the network is called the **gate**).
 
