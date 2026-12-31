@@ -15,7 +15,7 @@ How many processor cores will pigauto take, and can you change it? This matters 
 that you share with other people, or when you run several analyses at once.
 
 *For anyone who runs pigauto on a server or cluster. The code runs with version 0.14.0. The faster draws
-and the trees side by side need the [development version](getting-started.html#install-development).*
+and the trees side by side need version 0.15.0 ([how to install it](getting-started.html#install-from-github)).*
 
 A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
 OpenBLAS) and Torch (which runs the neural network) can each start many threads, by default about
@@ -31,7 +31,7 @@ Why so few? More threads often do not help. In one test of
 the default model (1,000 species, five traits of mixed types, a Linux server, one
 run each), a fit took about 6 seconds with 1, 2 or 8 threads. On a busy computer, more threads can even make a run slower.
 
-For `multi_impute()` on a large table, we recommend `threads = 4`. From version 0.14.0.9000, tables of more than 100 species with yes/no,
+For `multi_impute()` on a large table, we recommend `threads = 4`. From version 0.15.0, tables of more than 100 species with yes/no,
 ordered or unordered traits, or counts with many zeros, can also use it in their draws, by running several short chains side by side.
 We timed 100,000 species (one run each, 50 completed data sets, on a server that was also in use for other work):
 
@@ -48,7 +48,7 @@ With 11 traits, `multi_impute()` took 61 s with 1 thread and 24 s with 4 for 1,0
 
 With 50,000 species the time depends much on the data. These are three simulated tables with 11 traits (four numbers and seven yes/no traits), 50 completed data sets each:
 
-| Table | Version 0.14.0, 1 thread | 1 thread | 4 threads | 8 threads |
+| Table | Version 0.14.0, 1 thread | Version 0.15.0, 1 thread | 4 threads | 8 threads |
 |:--|--:|--:|--:|--:|
 | Easier (20% to 90% missing) | 36 min | 33 min | 12 min | not run |
 | Harder (some traits say almost the same as others) | 67 min | 58 min | 32 min | not run |
@@ -57,7 +57,7 @@ With 50,000 species the time depends much on the data. These are three simulated
 We stopped the runs that took over 3 hours. More than 4 threads gave little or nothing more. The first fit goes step by step along the tree, and each step needs the
 one before, so it runs on one core, whatever number you give. That part does not get faster, and neither does the total
 time in proportion to the threads. Tables with more than 16 model columns (an unordered trait with K classes takes K - 1) still
-run these chains on one core. `impute()` is not changed in this version.
+run these chains on one core. Without the neural network, `impute()` did not get faster in version 0.15.0.
 
 Your computer may behave
 differently, so time your own table before you ask for more. A low number also leaves room for

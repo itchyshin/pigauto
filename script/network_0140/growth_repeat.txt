@@ -1,9 +1,7 @@
-failed 0 
-         s        off         on    squares regression      guess  cover_off 
-  1050.500      1.778      1.373      1.558      1.561      1.922      0.953 
-  cover_on       gate    sec_off     sec_on 
-     0.964      0.800      0.993     27.454 
-   better_than_default    better_than_squares better_than_regression 
-                     1                      1                      1 
-             gate_zero 
-                     0 
+failed 0
+         s        off         on    squares regression      guess  cover_off   cover_on       gate 
+  1050.500      1.778      1.360      1.558      1.561      1.922      0.953      0.965      0.800 
+   sec_off     sec_on 
+     1.527      7.176 
+   better_than_default    better_than_squares better_than_regression              gate_zero 
+                     1                      1                      1                      0 

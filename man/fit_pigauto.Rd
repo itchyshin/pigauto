@@ -260,9 +260,10 @@ baseline mean, fills the gaps.
 
 Without graph layers (the default with one row per species) each trait has a small network of its own, which reads
 only the columns that help to explain what the baseline missed. pigauto tests each column by itself, with a smooth
-curve and by whether it was measured, and the product of each two columns (with more than 30 columns, of the 30 most
-promising). With only one other column it is always read. Three columns that matter only together are not found. A trait for which no column helps has no network
-and keeps the baseline. The choice for a fold uses none of its values. \code{model_config$net_reads} of the fit shows
+curve and by whether it was measured. Then it tests what columns do together: each two columns (with more than 30, the 30 most
+promising), each three of the 8 most promising, and each column again once the curves of the columns already found are taken out. The
+classes of a factor covariate are read together or not at all. If no column stands out, all are read when there are at most 8; with more, the
+trait has no network and keeps the baseline. With fewer than 20 usable values it has none either. The choice for a fold never reads the values of that fold. \code{model_config$net_reads} of the fit shows
 it (fold by trait by column). With graph layers one network reads all columns for all traits, and many unrelated
 columns can take its gain away.
 

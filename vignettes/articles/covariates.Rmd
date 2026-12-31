@@ -17,7 +17,7 @@ gaps in a trait. Give pigauto that table as `covariates`. This page shows how, a
 `impute()` and `multi_impute()` use the same model for the same table by default. (With one row per species,
 `multi_impute()` puts weaker [priors](how-it-works.html#weak-priors) on the correlations.)
 
-*You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.14.0")`). The code runs in under a minute, with no
+*You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.15.0")`). The code runs in under a minute, with no
 extra download.*
 
 ## Covariate or trait?

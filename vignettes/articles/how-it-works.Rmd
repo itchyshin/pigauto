@@ -16,8 +16,8 @@ give it and the table it gives back. Part 1 runs each step by itself on the bund
 in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
-it. The code runs in seconds and does not need Torch. The page describes version 0.14.0
-(`pak::pak("itchyshin/pigauto@v0.14.0")`); the joint model that it shows needs that version or later. We built
+it. The code runs in seconds and does not need Torch. The page describes version 0.15.0
+(`pak::pak("itchyshin/pigauto@v0.15.0")`); the joint model that it shows needs version 0.14.0 or later. We built
 the page with version `r as.character(utils::packageVersion("pigauto"))`, so your numbers may
 differ.*
 
@@ -57,7 +57,9 @@ To choose its settings, and to see how wrong it is, pigauto needs some measured 
 that are held back, so `make_missing_splits()` hides 20% of the measured values. About a
 quarter of these hidden values become validation cells, which pigauto uses for its settings and
 intervals, and the rest are test cells, which we keep for scoring. Traits with
-several latent columns are hidden as a whole.
+several latent columns are hidden as a whole. The hidden cells are drawn at random from all measured cells of the table, not
+separately for each trait, so a trait with many measured values loses more of them. The *split* is this division of the measured
+values into training, validation and test cells.
 
 ```{r splits}
 spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.20,
@@ -147,7 +149,7 @@ fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 By default the 95% prediction intervals (ranges meant to hold the true value 95 times in 100) come from
 standard errors.
 
-This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
+This fit uses only the baseline. What if we also want the neural network (GNN)? We add
 `gnn = TRUE`. The network then predicts what to add to the baseline, and pigauto uses values that the network
 did not see to decide how much weight that addition gets for each trait (this weight is
 called the gate). A gate of 0 is a normal outcome, and it leaves the baseline
@@ -448,15 +450,16 @@ covariances between several traits (Meyer 2016). The R package `blme` puts a wea
 [`glmmTMB`](https://glmmtmb.github.io/glmmTMB/articles/priors.html), `drmTMB` and `gllvmTMB` offer priors, but use none
 unless you ask.
 
-### The optional graph neural network
+### The optional neural network
 
 The network is off by default. With `gnn = TRUE` pigauto uses `network = "columns"`, on top of the joint model.
 It can learn a curve, which the joint model cannot.
 
 The network reads one row: its measured traits, a flag for each that says whether it is measured, and the
 covariates. The value being predicted is always hidden. With one row per species each trait has a small network of its
-own. It reads only the columns that help to explain what the joint model missed, so unrelated columns do no harm.
-pigauto tests every column with a smooth curve, and every two columns by their product. With several rows per species, one graph layer also
+own. It reads only the columns that help to explain what the joint model missed, so unrelated columns do much less harm.
+pigauto tests every column with a smooth curve. Then it tests columns together (two or three at a time), and tests each column again once the curves of those
+already found are taken out. If no column stands out, it reads all of them when there are at most eight. With several rows per species, one graph layer also
 passes information between related species (`n_gnn_layers`). Five networks are trained, each without one fifth
 of the measured values, on baselines fitted without those values. What they add to the baseline is averaged:
 

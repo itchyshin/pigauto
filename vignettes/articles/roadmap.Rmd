@@ -13,7 +13,7 @@ package that way here, and say where to read or join the discussion. We describe
 is now, so we give no dates and promise no feature.
 
 *For anyone planning an analysis with pigauto. It describes version
-0.14.0, and says where the development version differs, on 30 December 2026. Five minutes to read, nothing to run.*
+0.15.0, on 31 December 2026. Five minutes to read, nothing to run.*
 
 | Your task | Which list | Where to go |
 |:--|:--|:--|
@@ -105,8 +105,7 @@ you can pool a regression over them ([Does my tree matter?](tree-uncertainty.htm
 ### Suggestions for what to measure next
 
 If you can measure only a few more species, `suggest_next_observation()` ranks the gaps by how
-much a new measurement should reduce uncertainty under the fitted model (scores from the fitted model need the
-[development version](getting-started.html#install-development)). We have not checked its
+much a new measurement should reduce uncertainty under the fitted model (from version 0.15.0 on). We have not checked its
 advice against real fieldwork, and its top ten can all be close relatives, so we suggest
 `method = "one_at_a_time"` (see [What to measure next](what-to-measure-next.html)).
 
@@ -151,7 +150,7 @@ linked issues.
 
 ## Going in the next version {#deprecated}
 
-These old parts still work. In the development version, each one says once in a session what to use instead.
+These old parts still work. From version 0.15.0 on, each one says once in a session what to use instead.
 
 - Functions: `multi_impute_analysis()`, `compare_methods()`, `simulate_benchmark()`, `simulate_non_bm()`, `mask_missing()`,
   `build_phylo_graph()` and `plot_history_gg()`.

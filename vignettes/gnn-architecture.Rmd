@@ -18,13 +18,13 @@ resource_files:
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-pigauto can add a graph neural network (GNN) to its predictions. Try it when a trait follows a curve in another
+pigauto can add a neural network (called GNN in the code) to its predictions. Try it when a trait follows a curve in another
 trait or in a covariate (e.g., growth that peaks at a middle temperature), or when covariates act together. In our
 simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. With straight
 or absent relations, leave it off.
 
-*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later, and the
-[development version](getting-started.html#install-development) for the `growth_sim` example. The network also needs
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.15.0
+([how to install it](getting-started.html#install-from-github)). The network also needs
 Torch, a separate library. The comparison on this page took us about 10 seconds, and we show our results, so you
 can read without running it.*
 
@@ -38,8 +38,8 @@ network can learn a curve.
 | One trait follows a curve in another (`impute()` warns when it finds one) | Error 21% to 56% lower with 100 to 10,000 species | Try it, and compare |
 | A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
 | Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
-| One trait follows a curve, among many traits | Error 12% to 30% lower with 16 traits (300 or 1,000 species), and 2% to 7% lower when half of the traits follow curves. From the development version on | Try it, and compare. pigauto itself leaves out the traits that do not help |
-| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 20 seconds in place of 0.2 to 10 | Leave it off |
+| One trait follows a curve, among many traits | Error 7% to 31% lower with 16 traits (300 or 1,000 species), and 1% to 9% lower when half of the traits follow curves. From version 0.15.0 on | Try it, and compare. pigauto itself leaves out the traits that do not help |
+| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 25 seconds in place of 0.2 to 10 | Leave it off |
 
 ## An example where the network helps {#example-covariates}
 
@@ -48,7 +48,7 @@ made a data set of this kind, `growth_sim` (simulated, so we know the truth). It
 highest near 26 °C, but only where it rains enough. Nitrogen helps up to a point, elevation does nothing, and only
 30% of what is left follows the tree.
 
-The data set came after version 0.14.0, so the example needs the development version: `pak::pak("itchyshin/pigauto")`. We hide 90 growth rates and fill them twice:
+The data set came with version 0.15.0. We hide 90 growth rates and fill them twice:
 
 ```r
 library(pigauto)
@@ -81,20 +81,23 @@ on$fit$r_cal_gnn        # the weight of the network
 | One value for all: the mean of the measured values on the log scale | 1.85 |
 | Default, straight lines for the four covariates | 1.75 |
 | Default, with the square of each covariate and the product of each pair added | 1.47 |
-| **With the network** (weight 0.8) | **1.33** |
+| **With the network** (weight 0.8) | **1.30** |
 
 The default hardly beats the mean, because a straight line cannot describe a peak. With the network
-a fill is typically wrong by a factor of 1.33. (The code for the first and third rows is in
+a fill is typically wrong by a factor of 1.30. (The code for the first and third rows is in
 [our script](https://github.com/itchyshin/pigauto/blob/main/script/network_0140/growth.R).) We did not have to tell it that there was a peak, or which covariates act together. It took
-about 5 seconds on one processor core, against about 1 second.
+about 6 seconds on one processor core, against about 2 seconds.
 
 We designed these data so that the network can help, so [test it on your own data](#compare-the-baseline-with-the-gnn).
 
 Was this a lucky set? We repeated the example with 100 new versions of the data (`growth_sim` is one draw from a recipe). The network was better than all
-the other methods in every one of them: a typical error of 1.37 on average, against 1.78 for the default, 1.56 with squares and
-products, and 1.92 for one value for all. Its 95% intervals held 96% of the hidden values.
+the other methods in every one of them: a typical error of 1.36 on average, against 1.78 for the default, 1.56 with squares and
+products, and 1.92 for one value for all. Its 95% intervals held 97% of the hidden values.
 
 ## What our simulations showed {#new-network-results}
+
+Most tables in this section were filled with the network of version 0.14.0, which read every column. We filled them again while we built 0.15.0. With one
+covariate or mixed trait types the two networks were alike. With five covariates the new one was a little better. [Columns that matter only together](#columns-that-matter-only-together) compares them.
 
 ### A trait that follows a curve in another trait
 
@@ -159,6 +162,38 @@ came from the curve. The rest followed the tree quite closely (70% of it).
 *How much lower the error was with the network, on average.* So a weak curve helps too, if you have a few hundred species. With 100 species and a very weak curve, the network
 got a weight in only about a third of the tables, and in 6% to 9% of the tables the error rose by more than 1%.
 
+### Columns that matter only together
+
+Rain helps growth only where it is warm. Looked at alone, rain then seems to do little. Can the network still find such columns?
+
+It has to choose. Each trait has a network of its own, which reads only the columns that seem to help, because useless columns take its gain
+away. pigauto tests every column alone, then two or three together, and then each column again once the strongest ones are accounted for.
+We made 27 kinds of tables to test this, most with several covariates, and compared the methods on 30 new tables of 300 species for each kind. Here are nine of them:
+
+| What the trait depends on | Without the network | Network of 0.14.0 | Network now |
+|:--|--:|--:|--:|
+| A curve that turns upside down between two groups | 0.98 | 0.60 | **0.54** |
+| A line whose slope differs among 12 groups | 1.02 | 0.62 | **0.57** |
+| A covariate whose effect is scaled by a curve in another | 0.62 | 0.57 | **0.52** |
+| Three covariates multiplied together | 0.97 | 0.80 | **0.71** |
+| Best at a middle value of three covariates | 0.94 | 0.73 | **0.62** |
+| Two peaks in a year | 0.97 | 0.79 | **0.54** |
+| Ten weak curves added up | 0.86 | 0.84 | **0.78** |
+| A curve and a product, among 40 covariates | 1.08 | 1.08 | **0.78** |
+| Straight lines and a group difference | **0.47** | **0.47** | **0.47** |
+
+*Root mean square error of the hidden values, averaged over the tables; lower is better. Each table's trait has a standard deviation of about 1.* The present network was clearly better than that of version 0.14.0 in 24 of the 27 kinds, and 1% worse in one. We also tried
+100 species (20 tables of each kind) and 1,000 species (10 tables). There it was worse in these kinds:
+
+- With 100 species, a trait that depended on two differences between covariates had an error 13% higher than with the network of 0.14.0 (still 10% lower than without a network).
+- With 1,000 species, when many traits each say a little about one hidden cause, the error was 2% to 3% higher (two kinds).
+
+A related trait with gaps needs one more test. Where it is missing, the default model cannot use it, so there is more left for the network to
+correct. pigauto therefore also tests whether the curves it found differ between species with and without that trait. In tables with one such trait and a covariate that acts through a wave, this lowered the
+error by 4% to 5% with 300 or 1,000 species (40 new tables each).
+
+`fit$model_config$net_reads` shows which columns each network reads.
+
 ### Several covariates at once
 
 Next, one trait with five covariates (960 tables, 40 for each setting). In each table about 72% of the variation came from the covariates. The rest followed the tree not at all, weakly (30% of it) or strongly (80%).
@@ -190,20 +225,21 @@ less noise was left:
 
 ### How long it takes
 
-The development version trains the networks of a fit together, in compiled code. That made small tables about ten times as fast as in version 0.14.0. These are times for
+Version 0.15.0 trains the networks of a fit together, in compiled code. That made small tables about ten times as fast as in version 0.14.0. These are times for
 one fit on one computer. Most are single runs:
 
 | Table | Without the network | With the network, one processor core | With the network, graphics card |
 |:--|--:|--:|--:|
 | 300 species, two traits | 0.2 s | 3 s | 2 to 5 s |
-| 300 birds, seven traits | 9 s | 16 to 20 s | 17 s |
+| 300 birds, seven traits | 6 to 9 s | 16 to 24 s | 17 s |
 | 100 species with five rows each, one trait and a covariate | 0.3 s | 11 s | 13 s |
 | 3,000 species, two traits | 0.6 s | 12 s | 4 s |
 | 10,000 species, two traits | 1 s or less | 65 s | 7 s |
 
+With many traits it takes longer, because every trait has a network of its own: with 16 traits about 1 minute for 300 species and 2 to 3 minutes for 1,000.
 A graphics card (NVIDIA RTX PRO 6000 here) pays off for large trees. For a few hundred species one core is as good.
 
-The accuracy did not change. We filled 3,660 of the tables on this page again with the new code, and the error was on average the same to within 0.1%.
+The compiled code did not change the accuracy. We filled 3,660 of the tables on this page again with it, before we gave each trait a network of its own, and the error was on average the same to within 0.1%.
 
 Does it help to average several networks? Hardly. With `gnn_fits = 5` the error was at most 3% lower than with one network, and the fit took nearly five
 times as long. The gain was largest with 100 species and gaps that depend on the other trait, where more of the tables then got a network with weight (99% in place of 84%).
@@ -220,7 +256,7 @@ With five covariates they held 95% to 98%.
 **What we have not tested, or know less well:**
 
 - Real data other than our birds, where the network gained nothing. So the gains on this page all come from simulated tables.
-- Curves in yes/no traits, classes and ordered traits, and more than one curved trait in a table.
+- Curves in unordered traits with three or more classes. For yes/no traits, ordered traits and counts we have tested one kind of table each.
 - Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values in our first 200 tables (78.9% without
   the network) and 93.3% in 100 later ones. In 16% to about 25% of these tables the network got no weight, and then nothing improved.
 
@@ -496,7 +532,7 @@ them. By default it runs `multi_impute()` on each tree, and you can pool a regre
 equations are now on a page of their own,
 [How it works: the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html). It covers
 [the baseline](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-phylogenetic-baseline),
-[the network and how it learns](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-graph-neural-network),
+[the network and how it learns](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-neural-network),
 [how the weights are chosen](https://itchyshin.github.io/pigauto/articles/how-it-works.html#validation-based-calibration)
 and [how the interval width is calculated](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration).
 

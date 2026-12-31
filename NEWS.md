@@ -1,21 +1,30 @@
-# pigauto 0.14.0.9000 (development version)
+# pigauto 0.15.0
 
-## The neural network leaves out columns that do not help
+## The neural network chooses its columns
 
 - With `gnn = TRUE` and one row per species, each trait now has a small network of its own. It reads only the columns that help to explain what
-  the default model missed. Before, one network read every column, and unrelated columns took its gain away.
-- In simulated tables with 16 traits, of which only one helped, the error of a trait with a curve was 12% lower than without the network for 300 species and
-  17% lower for 1,000. With the old network it was 1% and 7% lower. With two traits, or with traits related in straight lines, the two are alike.
+  the default model missed. Before, one network read every column, and useless columns took its gain away.
+- pigauto tests each column alone, then two or three together, and then each again once the strongest are accounted for. So it finds columns that
+  matter only together, such as rain that helps only where it is warm, or a curve that differs between groups. If none stands out, all are read when there
+  are at most eight.
+- It also tests whether a related trait matters by where it is missing. There the default model cannot use that trait, so the network has more to correct.
+- We compared it with the network of 0.14.0 on 27 kinds of new simulated tables. With 300 species the error was clearly lower in 24 kinds (by 4% to 32%) and 1% higher in one.
+  Two kinds of table went the other way elsewhere: 13% higher with 100 species when a trait depends on differences between covariates, and 2% to 3% higher with 1,000 species when many
+  traits each say a little about one hidden cause.
 - Fits take longer in tables with many traits: up to about three times as long as with the old network for 1,000 species.
 - `fit$model_config$net_reads` shows which columns each network reads. With several rows per species nothing changed.
+
+## `check_pigauto()` prints more
+
+- The printed check now shows the type of each trait, says what was checked, and names up to five species with several rows (and how many more there are).
 
 ## The neural network is about ten times as fast for small tables
 
 - With `gnn = TRUE`, all networks of a fit are now trained together in one compiled torch function. On one processor core, 300 species with two
   traits took 3 seconds in place of about 30 to 45, and 100 species with five rows each 11 seconds in place of almost 2 minutes. Large trees gain most from an NVIDIA graphics
   card: 10,000 species took 65 seconds on one core and 7 seconds on the card.
-- The model and its accuracy are the same. In 3,660 simulated tables filled with the old and the new code, the error was on average the same to
-  within 0.1%. The random numbers are drawn in another way, so with the same `seed` the filled values differ from those of 0.14.0
+- The compiled code does not change the accuracy. We filled 3,660 simulated tables with the R code and with the compiled code, before we gave each trait a network
+  of its own, and the error was on average the same to within 0.1%. The random numbers are drawn in another way, so with the same `seed` the filled values differ from those of 0.14.0
   where the network has weight.
 - If the compiled code does not run on a computer, pigauto trains in R as before and says so with `verbose = TRUE`.
 
@@ -124,7 +133,7 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
 
 - `growth_sim` is a simulated table with four covariates, a peak and an interaction, where `gnn = TRUE` fills gaps
   better than the default. The article "The neural network: should you turn it on?" works through it.
-- We tested the network on 7,780 new simulated tables: strong and weak curves of several shapes, one or five covariates, several rows per species, and up to
+- We tested the network of 0.14.0 on 7,780 new simulated tables: strong and weak curves of several shapes, one or five covariates, several rows per species, and up to
   10,000 species. It cut the error by 21% to 58% where the relation was a strong curve or an interaction, and changed nothing where it was
   straight. With 300 species, a curve that made up 10% of the variation cut it by 12%. Adding the right squares or products to `covariates` was better still, when they described the effect exactly. Averaging five networks (`gnn_fits = 5`) gained at most 3%.
 

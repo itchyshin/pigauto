@@ -17,17 +17,17 @@ here takes seconds.
 
 ## Install pigauto
 
-You need version 0.14.0 for this page. It is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
+You need version 0.15.0 for this page. It is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
 0.11.1 from CRAN, which uses an older model and gives other numbers.)
 
-### Version 0.14.0 from GitHub {#install-from-github}
+### Version 0.15.0 from GitHub {#install-from-github}
 
-Version 0.14.0 contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
+Version 0.15.0 contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
 (`xcode-select --install`).
 
 ```r
 install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.14.0")
+pak::pak("itchyshin/pigauto@v0.15.0")
 packageVersion("pigauto")
 ```
 
@@ -69,10 +69,11 @@ The hidden species is the Andean tinamou, a ground bird from South America.
 many values are missing, so it is worth running before every new analysis.
 
 ```{r check}
+# compare the species names with the tree, and count the missing values
 check_pigauto(traits, tree300)
 ```
 
-The first line should say `ready`. The report also shows the number of matched species and of missing values. If names do
+The first line should say `ready`. The report also shows the number of matched species, and the missing values and type of each trait. If names do
 not match, the report says how many, and you should correct them before you go on
 ([match species names before imputation](species-names.html)).
 
@@ -84,9 +85,12 @@ similar masses (i.e., when body mass has phylogenetic signal). `completed_data()
 your table with the gap filled.
 
 ```{r impute}
+# fit the model and fill the gap; the seed makes the result repeatable
 result <- impute(traits, tree300, gnn = FALSE, seed = 42L, verbose = FALSE)
+# your table, with the gap filled
 completed <- completed_data(result)
 
+# the hidden mass next to the filled one
 data.frame(
   species = bird,
   measured_g = measured_mass,
@@ -110,6 +114,7 @@ How sure is pigauto about this mass? One number does not say, so we also ask for
 95% prediction interval.
 
 ```{r interval}
+# the predictions hold a lower and an upper limit for each species and trait
 prediction <- result$prediction
 interval <- data.frame(
   value = "Imputed",
@@ -173,6 +178,11 @@ One hidden value cannot tell you how accurate the predictions are. For that you
 hide many known values, in the same pattern as your real gaps, and compare (see
 [check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 
+`impute()` does a first check for you. By default it hides a quarter of the measured values at random (`missing_frac = 0.25`),
+uses half of them for its settings, and scores its predictions on the other half. `evaluate(result$fit)` shows these scores, and you do not need to call
+`make_missing_splits()` yourself. This is one random split, not a cross-validation, so for a small
+table the scores can change much with the seed.
+
 ## Use your own data
 
 Now we fill the gaps in your own table. It needs one row per species, a `species` column with
@@ -198,24 +208,41 @@ Before you run the code, please check whether your table needs one more step:
   own row (the tip label, and `NA` for every trait).
 
 ```{r own-files, eval=FALSE}
+# read the table and the tree
 my_traits <- read_traits("traits.csv", species_col = "species")
 my_tree <- read_tree("tree.nwk")
+# check that they fit together
 check <- check_pigauto(my_traits, my_tree)
 check
+# species in the table that are not on the tree
 check$species$data_only$names
 ```
 
-The last line lists species that are in the CSV but not on the tree. If it is
+To try this code before you have your own files, use the two small files that come with pigauto:
+
+```{r example-files}
+csv <- system.file("extdata", "novice_traits.csv", package = "pigauto")
+nwk <- system.file("extdata", "novice_tree.nwk", package = "pigauto")
+my_traits <- read_traits(csv, species_col = "species")
+my_tree <- read_tree(nwk)
+check_pigauto(my_traits, my_tree)
+```
+
+This table has only eight species, so the check adds notes about traits with few measured values.
+
+The last line of the first block lists species that are in the CSV but not on the tree. If it is
 empty, every species matches. The tree needs branch lengths, but it does not have
 to be rooted or fully resolved, and the check tells you if something is wrong.
 Once the check says `ready`, or `ready_with_warnings` and you have read the warnings, we fill the gaps and save the table under a new file
 name, with columns that mark the filled cells.
 
 ```{r save-own-files, eval=FALSE}
+# fill the gaps
 my_result <- impute(my_traits, my_tree, seed = 42L)
 my_completed <- completed_data(my_result)
 filled <- my_result$imputed_mask    # TRUE where pigauto filled a gap
 colnames(filled) <- paste0(colnames(filled), "_filled")
+# save the filled table next to the columns that mark the filled cells
 write.csv(data.frame(species = rownames(my_completed), my_completed, filled),
           "completed-traits.csv", row.names = FALSE)
 ```

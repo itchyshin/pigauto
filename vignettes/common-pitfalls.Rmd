@@ -29,7 +29,7 @@ page that has it.
 6. [My yes/no trait came back as 0.15](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
-*These answers are for version 0.14.0 ([how to install it](getting-started.html#install-from-github)). Each section runs in
+*These answers are for version 0.14.0 or later ([how to install it](getting-started.html#install-from-github)). Each section runs in
 seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
@@ -445,7 +445,7 @@ See also [how to declare each trait type](mixed-types.html#declare-each-trait-ty
 
 ## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
-You switched on the graph neural network (GNN) with `gnn = TRUE`, but the
+You switched on the neural network (GNN) with `gnn = TRUE`, but the
 predictions are the same as without it.
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}

@@ -17,8 +17,8 @@ values for you, but its first answer is not the best list to take into the field
 show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
-species. The scores described here need the development version (0.14.0.9000 or later;
-[how to install it](getting-started.html#install-development)). The code runs in under
+species. The scores described here need version 0.15.0 or later
+([how to install it](getting-started.html#install-from-github)). The code runs in under
 a minute, with no extra download.*
 
 ## A table where whole groups are missing

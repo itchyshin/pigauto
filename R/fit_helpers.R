@@ -1503,7 +1503,7 @@ pigauto_refine_forward <- function(
                              measured, trait_map, t_coords, t_adj, t_obs_to_sp,
                              t_D_sq, t_covariates, epochs, lr, weight_decay,
                              warmup_epochs, corruption_rate, lambda_shrink,
-                             clip_norm, eval_every, device, verbose = FALSE, covariate_names = NULL) {
+                             clip_norm, eval_every, device, verbose = FALSE, covariate_names = NULL, covariate_block = NULL) {
   n <- nrow(fold)
   delta_cv <- matrix(NA_real_, n, ncol(fold))
   bool <- function(x) {
@@ -1523,7 +1523,8 @@ pigauto_refine_forward <- function(
   rates <- vapply(seq_len(epochs), cosine_lr, 0, warmup = warmup_epochs, total = epochs, lr_max = lr)
   # (with graph layers one network reads all columns, as before)
   own <- if (nets[[1L]]$n_gnn_layers == 0L) {
-    .own_networks(new_model, t_X, t_loss, t_mu, can_hide, seen_by, trait_map, t_covariates, empty = !measured, covariate_names = covariate_names)
+    .own_networks(new_model, t_X, t_loss, t_mu, can_hide, seen_by, trait_map, t_covariates, empty = !measured, covariate_names = covariate_names,
+                  covariate_block = covariate_block)
   }
   small <- nets
   if (!is.null(own)) { small <- own$nets; can_hide <- own$can_hide; seen_small <- own$seen } else seen_small <- seen_by

@@ -48,5 +48,5 @@ where the old one cut it by 29% to 39%.
 - Simulated numeric traits, tree signal 0.7, a strong relation, gaps at random.
 - Two independent reviews found relations that a first version missed: few-valued columns, slopes that differ among classes, and
   whether a value was measured. These were added before this study, and are in `tests/testthat/test-network-inputs.R`.
-- Three columns that matter only together are not found, by the old network either.
+- These results are from the first version of the filter. It missed columns that matter only together; see `together/` for the present version.
 - With several rows per species nothing changed.

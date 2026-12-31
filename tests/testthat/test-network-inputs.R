@@ -17,7 +17,7 @@ test_that("two columns that matter only together are found", {
   set.seed(2); n <- 250L; X <- matrix(stats::rnorm(n * 6L), n); y <- X[, 3] * X[, 5] + stats::rnorm(n, sd = .7)
   use <- .useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L)
   expect_true(all(use[c(3, 5)]))
-  expect_false(all(.useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L, level_pairs = 0)[c(3, 5)]))
+  expect_false(all(.useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L, level_pairs = 0, level_steps = 0)[c(3, 5)]))
 })
 
 test_that("columns with few values, products with a class, zero-heavy counts and missingness itself are found", {
@@ -161,4 +161,96 @@ test_that("unrelated traits do not hide a curve, a saved fit predicts the same, 
   none <- fill(gnn = TRUE)
   expect_equal(completed_data(none), completed_data(base), tolerance = 1e-6)
   expect_true(all(none$fit$r_cal_gnn == 0))
+})
+
+test_that("a column that only matters where another one has a certain value is found, after the strong one", {
+  set.seed(3); n <- 250; X <- cbind(stats::runif(n, -2, 2), stats::runif(n, -2, 2), stats::rnorm(n), stats::rnorm(n))
+  y <- cbind(2 * exp(-X[, 1L]^2) * stats::plogis(3 * X[, 2L]) + stats::rnorm(n, 0, 0.3)); y <- cbind(stats::resid(stats::lm(y ~ X)))
+  X <- cbind(0, X); seen <- X < Inf
+  one_step <- .useful_columns(y, X, seen, 1:5, skip = 1L, level_pairs = 0, level_steps = 0)
+  steps <- .useful_columns(y, X, seen, 1:5, skip = 1L, level_pairs = 0)
+  expect_true(one_step[2L]); expect_false(one_step[3L]); expect_identical(steps, c(FALSE, TRUE, TRUE, FALSE, FALSE))
+  # with gaps in the column found first, and with a class as the second column
+  gaps <- seen; gaps[1:50, 2L] <- FALSE; Z <- X; Z[1:50, 2L] <- 99
+  expect_true(all(.useful_columns(y, Z, gaps, 1:5, skip = 1L, level_pairs = 0)[2:3]))
+  X[, 3L] <- as.numeric(X[, 3L] > 0); expect_true(all(.useful_columns(y, X, seen, 1:5, skip = 1L, level_pairs = 0)[2:3]))
+})
+
+test_that("the later steps rarely add columns that say nothing, and never use what a fold may not read", {
+  set.seed(4); n <- 150; extra <- vapply(1:60, function(i) {
+    X <- matrix(stats::rnorm(n * 8L), n); y <- cbind(X[, 2L]^2 + stats::rnorm(n))
+    sum(.useful_columns(y, X, X < Inf, 1:8, skip = 1L)) - sum(.useful_columns(y, X, X < Inf, 1:8, skip = 1L, level_steps = 0)) }, 0)
+  expect_lt(mean(extra), 0.2)
+  X <- matrix(stats::rnorm(n * 5L), n); y <- cbind(X[, 2L]^2 + stats::rnorm(n)); seen <- X < Inf; seen[1:40, 3:4] <- FALSE
+  Z <- X; Z[1:40, 3:4] <- 50; expect_identical(.useful_columns(y, X, seen, 1:5, skip = 1L), .useful_columns(y, Z, seen, 1:5, skip = 1L))
+})
+
+test_that("columns that matter only together are found: a curve that differs between classes, a scaled effect, three at once", {
+  set.seed(6); n <- 240; g <- rep(1:2, n / 2); X <- cbind(0, stats::rnorm(n), g == 1, g == 2, matrix(stats::rnorm(n * 3L), n)); of <- c(1L, 2L, 3L, 3L, 4:6)
+  pick <- function(y, X, of, ...) .useful_columns(cbind(y + stats::rnorm(n, 0, 0.3)), X, X < Inf, of, skip = 1L, ...)
+  bump <- exp(-X[, 2]^2) - mean(exp(-X[, 2]^2))
+  expect_identical(pick(ifelse(g == 1, 1, -1) * bump * 2, X, of), c(FALSE, TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_true(all(pick(2 * X[, 5] * bump, X, of)[c(2, 4)]))
+  y <- X[, 5] * X[, 6] * X[, 7]
+  expect_true(all(pick(y, X, of)[4:6])); expect_false(all(pick(y, X, of, level_triples = 0, level_pairs = 0)[4:6]))
+})
+
+test_that("a cause that shows a little in many columns is found", {
+  set.seed(8); n <- 300; h <- stats::rnorm(n); X <- cbind(0, 0.5 * h + matrix(0.87 * stats::rnorm(n * 12L), n), stats::rnorm(n))
+  found <- function(...) sum(.useful_columns(cbind(exp(-h^2) * 2 + stats::rnorm(n, 0, 0.5)), X, X < Inf, 1:14, skip = 1L, ...)[2:13])
+  expect_gt(found(), 9)
+})
+
+test_that("columns are not found useful because the spread of the misses depends on another one", {
+  set.seed(9); n <- 600; wrong <- vapply(1:15, function(i) {
+    X <- matrix(stats::rnorm(n * 12L), n); y <- cbind(X[, 2L] + stats::rnorm(n) * exp(0.8 * X[, 2L])); sum(.useful_columns(y, X, X < Inf, 1:12, skip = 1L)[-(1:2)]) }, 0)
+  expect_lt(mean(wrong), 1.8)
+})
+
+test_that("a zero-heavy count hidden behind a strong column is found by its size", {
+  set.seed(10); n <- 300; size <- stats::rnorm(n); zero <- stats::runif(n) < 0.4; X <- cbind(0, stats::rnorm(n), !zero, size, stats::rnorm(n))
+  seen <- X < Inf; seen[zero, 4L] <- FALSE; X[zero, 4L] <- 99
+  y <- cbind(3 * X[, 2L] + ifelse(zero, 0, 0.7 * size) + stats::rnorm(n))
+  expect_identical(.useful_columns(y, X, seen, c(1L, 2L, 3L, 3L, 4L), skip = 1L), c(FALSE, TRUE, TRUE, FALSE))
+})
+
+test_that("with a factor among the covariates all its classes are read or none", {
+  skip_if_not_installed("torch"); skip_if_not(torch::torch_is_installed())
+  set.seed(11); n <- 150; tree <- ape::rcoal(n); g <- sample(letters[1:4], n, TRUE); z <- stats::rnorm(n)
+  y <- c(a = 2, b = -2, c = 0.5, d = 0)[g] * exp(-z^2) + stats::rnorm(n, 0, 0.3); d <- data.frame(y = y, row.names = tree$tip.label); d$y[1:30] <- NA
+  r <- suppressWarnings(impute(d, tree, covariates = data.frame(group = factor(g), z = z), gnn = TRUE, epochs = 20L, seed = 1, verbose = FALSE))
+  reads <- r$fit$model_config$net_reads[, "y", ]; group <- reads[, grepl("^group", colnames(reads)), drop = FALSE]
+  expect_equal(ncol(group), 4L); expect_true(all(rowSums(group) %in% c(0, 4))); expect_true(all(reads[, "z"]))
+})
+
+test_that("when no column stands out, few columns are all read and many are not", {
+  set.seed(12); n <- 60; X <- cbind(0, matrix(stats::rnorm(n * 20L), n)); y <- cbind(stats::rnorm(n)); strict <- function(k, few) {
+    .useful_columns(y, X[, 1:k], X[, 1:k] < Inf, 1:k, skip = 1L, level = 1e-9, level_pairs = 1e-9, level_steps = 1e-9, level_shared = 1e-9, level_triples = 1e-9, few = few) }
+  expect_identical(strict(5L, 0L), logical(5)); expect_identical(strict(5L, 8L), c(FALSE, rep(TRUE, 4))); expect_identical(strict(21L, 8L), logical(21))
+})
+
+test_that("constant columns and factors with very many classes are left out, fast and without an error", {
+  set.seed(13); y <- cbind(stats::rnorm(60)); y[1L] <- 9
+  expect_identical(.explains(y, cbind(rep(0.5, 60))), 1); expect_identical(.explains(y, cbind(rep(0.1, 60)), stats::rnorm(60)), 1)
+  X <- cbind(0, matrix(0, 60, 4)); expect_identical(.useful_columns(y, X, X < Inf, 1:5, skip = 1L), logical(5))
+  n <- 1000; g <- replicate(3, stats::model.matrix(~ 0 + factor(sample(60, n, TRUE))), simplify = FALSE); X <- cbind(0, do.call(cbind, g)); y <- cbind(stats::rnorm(n))
+  took <- system.time(.useful_columns(y, X, X < Inf, c(1L, rep(2:4, vapply(g, ncol, 1L))), skip = 1L))[["elapsed"]]
+  expect_lt(took, 20)
+})
+
+test_that("covariates that never change where the trait is measured do not stop impute()", {
+  skip_if_not_installed("torch"); skip_if_not(torch::torch_is_installed())
+  set.seed(14); tree <- ape::rcoal(100); x <- replicate(3, c(rep(0, 60), stats::rbinom(40, 1, 0.5)))
+  d <- data.frame(y = c(stats::rnorm(60), rep(NA, 40)), row.names = tree$tip.label)
+  r <- suppressWarnings(impute(d, tree, covariates = data.frame(y = x[, 1], b = x[, 2], c = x[, 3]), gnn = TRUE, epochs = 10L, seed = 1, verbose = FALSE))
+  expect_false(anyNA(completed_data(r)$y)); expect_identical(anyDuplicated(dimnames(r$fit$model_config$net_reads)[[3]]), 0L)
+})
+
+test_that("a trait with gaps is found when it only matters by where it is missing", {
+  # The baseline used t2 where it was measured, so there it missed less of the curve in x.
+  set.seed(15); n <- 600; found <- vapply(1:10, function(i) {
+    x <- stats::rnorm(n); there <- stats::runif(n) < 0.7; X <- cbind(0, ifelse(there, stats::rnorm(n), 0), x, stats::rnorm(n))
+    y <- cbind(sin(2 * x) * ifelse(there, 0.6, 1.4) + stats::rnorm(n, 0, 0.7)); seen <- X < Inf; seen[, 2L] <- there
+    .useful_columns(y, X, seen, 1:4, skip = 1L, empty = !seen) }, logical(4))
+  expect_gte(sum(found[2L, ]), 9); expect_true(all(found[3L, ])); expect_lte(sum(found[4L, ]), 3)
 })
