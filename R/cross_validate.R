@@ -25,7 +25,15 @@
 #'   including held-out tips.
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
+#' @param row_group optional vector with one label for each row of the table that you gave to
+#'   \code{preprocess_traits()}, in the same order, for example the research group that measured the row.
+#'   Every measured value of a group is then hidden together. Rows with the label \code{NA} are never hidden.
+#'   It replaces \code{holdout}, so give one of the two.
 #' @details
+#' With \code{row_group}, whole groups are put into k folds with similar numbers of rows, partly at random. A group with
+#' many rows can still make its fold larger than the others. A species that only one group measured has no values left when
+#' that group is hidden, so for that species it is also a test of a new species. The scores of each group are in \code{by_group}.
+#'
 #' Where the fits need parts of a phylogenetic graph, \code{cross_validate()} makes
 #' them once, shares them across folds and uses
 #' \code{k_eigen = 8L} when \code{k_eigen} is omitted. An
@@ -53,7 +61,7 @@
 #' rest for training. Grouped folds require at least two training observations
 #' and two training species for each trait.
 #'
-#' In species and clade modes, trait centering, scaling, observed ranges, and
+#' In species, clade and group modes, trait centering, scaling, observed ranges, and
 #' other trait-map statistics are recalculated using the training rows only.
 #' The trait types, factor levels and log-transform choices from the supplied
 #' preprocessed data remain fixed across folds. Specify these in advance when
@@ -93,9 +101,13 @@
 #'       \code{n} is their number, counted again in each replicate.}
 #'     \item{k}{Number of folds.}
 #'     \item{n_reps}{Number of replicates.}
-#'     \item{holdout}{The chosen holdout mode.}
+#'     \item{holdout}{The chosen holdout mode, or \code{"group"} with \code{row_group}.}
+#'     \item{by_group}{With \code{row_group}, a data frame like \code{results} with the scores of each hidden group
+#'       (column \code{group}). \code{interval_coverage} is the share of its values inside their intervals, and \code{n_values} is the
+#'       number of values scored. NULL otherwise.}
 #'     \item{fold_assignments}{For grouped modes, a data frame identifying the
 #'       held-out species for each fold and replicate; NULL for cell mode.
+#'       With \code{row_group}, it names the groups of each fold and their numbers of rows.
 #'       In clade mode, species with the same number in \code{clade} (within
 #'       one replicate) were hidden as one clade.}
 #'   }
@@ -116,13 +128,22 @@
 #'                              k = 3L, seeds = 1L, holdout = "species",
 #'                              gnn = FALSE, verbose = FALSE)
 #' cv_species$fold_assignments
+#' # Hide all rows of one group at a time (here three made-up research groups):
+#' lab <- rep(c("lab1", "lab2", "lab3"), 4L)
+#' cv_lab <- cross_validate(preprocess_traits(traits, tree), tree, k = 3L,
+#'                          seeds = 1L, row_group = lab, verbose = FALSE)
+#' cv_lab$by_group
 #' }
 #' @export
 cross_validate <- function(data, tree, k = 5L, seeds = NULL,
                            epochs = 500L, verbose = TRUE,
-                           holdout = c("cell", "species", "clade"), ..., threads = NULL) {
+                           holdout = c("cell", "species", "clade"), ..., threads = NULL,
+                           row_group = NULL) {
   force(data)
   .local_threads(threads)
+  if (!is.null(row_group) && !missing(holdout)) {
+    stop("Give `holdout` or `row_group`, not both. With `row_group`, whole groups are hidden.", call. = FALSE)
+  }
   holdout <- match.arg(holdout)
   if (!is.null(seeds)) withr::local_preserve_seed()
 
@@ -156,6 +177,10 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   trait_map <- data$trait_map
   n         <- nrow(X_scaled)
   p         <- ncol(X_scaled)
+  if (!is.null(row_group)) {
+    row_group <- .cv_row_group(row_group, data)
+    holdout <- "group"
+  }
 
   # Pre-compute graph (depends only on tree, reuse across all folds)
   dots <- list(...)
@@ -173,14 +198,19 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   all_results   <- list()
   all_conformal <- list()
   all_assignments <- list()
+  all_groups <- list()
 
   for (rep_i in seq_along(seeds)) {
     seed <- seeds[[rep_i]]
 
     # Create k non-overlapping folds from observed cells
-    folds <- if (holdout == "cell") make_cv_folds(X_scaled, k, seed, trait_map) else
-      make_grouped_cv_folds(data, tree, k, seed, holdout)
-    if (holdout != "cell") {
+    folds <- switch(holdout,
+      cell = make_cv_folds(X_scaled, k, seed, trait_map),
+      group = .cv_group_folds(X_scaled, row_group, k, seed),
+      make_grouped_cv_folds(data, tree, k, seed, holdout))
+    if (holdout == "group") {
+      all_assignments[[rep_i]] <- data.frame(rep = rep_i, attr(folds, "groups"), stringsAsFactors = FALSE)
+    } else if (holdout != "cell") {
       species_folds <- attr(folds, "species_folds")
       for (i in seq_len(k)) {
         members <- sort(species_folds[[i]])
@@ -265,6 +295,11 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
           all_conformal[[length(all_conformal) + 1L]] <- cov_df
         }
       }
+
+      if (holdout == "group") {
+        all_groups[[length(all_groups) + 1L]] <-
+          .cv_score_groups(pred, fold_truth, splits, fold_trait_map, row_group, fold_i, rep_i)
+      }
     }
   }
 
@@ -300,6 +335,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       k                  = k,
       n_reps             = length(seeds),
       holdout            = holdout,
+      by_group           = if (length(all_groups)) do.call(rbind, all_groups) else NULL,
       fold_assignments   = if (length(all_assignments)) do.call(rbind, all_assignments) else NULL
     ),
     class = "pigauto_cv"
@@ -530,6 +566,10 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
 .cv_print_fold_sizes <- function(x) {
   a <- x$fold_assignments
   if (is.null(a)) return(invisible())
+  if (identical(x$holdout, "group")) {
+    cat(length(unique(a$group)), " groups, each hidden as a whole. Scores of each group: see $by_group\n", sep = "")
+    return(invisible())
+  }
   sizes <- table(factor(a$rep), factor(a$fold, levels = seq_len(x$k)))
   for (i in seq_len(min(3L, nrow(sizes)))) {
     clades <- if (!is.null(a$clade)) {
@@ -685,6 +725,71 @@ summary.pigauto_cv <- function(object, ...) {
   }
 
   invisible(object$summary)
+}
+
+# The group label of each row of X_scaled, whose order can differ from the user's table.
+.cv_row_group <- function(row_group, data) {
+  used <- data$input_row_order
+  if (is.null(used)) stop("`row_group` needs data made by the current preprocess_traits(); run it again.", call. = FALSE)
+  if (is.data.frame(row_group) || is.list(row_group) || !is.null(dim(row_group))) {
+    stop("`row_group` must be a vector with one label for each row, for example my_data$lab.", call. = FALSE)
+  }
+  last <- max(used, na.rm = TRUE)
+  if (length(row_group) < last) {
+    stop("`row_group` has ", length(row_group), " label(s), but the table given to preprocess_traits() has at least ",
+         last, " rows. Give one label for each row.", call. = FALSE)
+  }
+  if (length(row_group) > last) {
+    warning("`row_group` has ", length(row_group), " labels, but the last row that pigauto uses is row ", last,
+            ". This is right only if the rows after it belong to species outside the tree.", call. = FALSE)
+  }
+  as.character(row_group)[used]
+}
+
+# Whole groups into k folds with similar numbers of rows.
+.cv_group_folds <- function(X_scaled, row_group, k, seed) {
+  if (!is.null(seed)) set.seed(seed)
+  n <- nrow(X_scaled)
+  measured <- rowSums(!is.na(X_scaled)) > 0L & !is.na(row_group)
+  rows <- split(which(measured), row_group[measured])
+  if (length(rows) < k) {
+    stop("`row_group` has ", length(rows), " group(s) with measured values, fewer than k = ", k, ". ",
+         if (length(rows) >= 3L) paste0("Use k = ", length(rows), " or less.") else "At least three groups are needed.",
+         call. = FALSE)
+  }
+  fold_of <- .cv_balance_clades(lengths(rows), k)
+  folds <- lapply(seq_len(k), function(i) {
+    here <- sort(unlist(rows[fold_of == i], use.names = FALSE))
+    idx <- as.integer(outer(here, seq_len(ncol(X_scaled)) - 1L, function(r, j) r + j * n))
+    idx[!is.na(X_scaled[idx])]
+  })
+  groups <- data.frame(fold = fold_of, group = names(rows), rows = lengths(rows, use.names = FALSE), stringsAsFactors = FALSE)
+  attr(folds, "groups") <- groups[order(groups$fold), ]
+  rownames(attr(folds, "groups")) <- NULL
+  folds
+}
+
+# The scores of each group hidden in one fold, in the long format of `results`.
+.cv_score_groups <- function(pred, truth, splits, trait_map, row_group, fold, rep) {
+  group <- row_group[((splits$test_idx - 1L) %% nrow(truth)) + 1L]
+  out <- lapply(unique(group), function(g) {
+    one <- splits
+    one$test_idx <- splits$test_idx[group == g]
+    e <- evaluate_imputation(pred = pred, truth = truth, splits = one)
+    e <- e[e$split == "test", , drop = FALSE]
+    if (!nrow(e)) return(NULL)
+    long <- pivot_eval_to_long(e, fold, rep)
+    more <- function(trait, metric, value) data.frame(
+      fold = fold, rep = rep, trait = trait, type = e$type[match(trait, e$trait)], metric = metric, value = value,
+      stringsAsFactors = FALSE)
+    long <- rbind(long, more(e$trait, "n_values", as.numeric(e$n)))
+    cov <- compute_conformal_coverage_fold(pred, truth, one$test_idx, trait_map, fold, rep)
+    if (!is.null(cov)) long <- rbind(long, more(cov$trait, "interval_coverage", cov$coverage))
+    data.frame(group = g, long, stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, out)
+  rownames(out) <- NULL
+  out
 }
 
 # Assign complete species or complete rooted subtrees to folds. Every latent

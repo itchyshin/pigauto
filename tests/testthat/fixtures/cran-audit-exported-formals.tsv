@@ -48,6 +48,7 @@ cross_validate	verbose	TRUE
 cross_validate	holdout	c("cell", "species", "clade")
 cross_validate	...	<required>
 cross_validate	threads	NULL
+cross_validate	row_group	NULL
 evaluate	fit	<required>
 evaluate	data	NULL
 evaluate	splits	NULL

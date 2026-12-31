@@ -4,6 +4,9 @@
   whether to use it. It can hide single values, whole species or groups of relatives.
 - New page [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html). It shows how to decide, with an example where the network helps and
   eight tables of real species: there it lowered the error clearly for 2 of 37 traits and made none clearly worse.
+- `cross_validate()` has a new argument `row_group`, with one label per row. It hides all rows of a group together, such as those of one research group,
+  and gives the error and interval coverage of each group in `by_group`
+  ([#418](https://github.com/itchyshin/pigauto/issues/418)).
 
 # pigauto 0.15.0
 

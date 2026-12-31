@@ -15,7 +15,8 @@ cross_validate(
   verbose = TRUE,
   holdout = c("cell", "species", "clade"),
   ...,
-  threads = NULL
+  threads = NULL,
+  row_group = NULL
 )
 
 \method{print}{pigauto_cv}(x, ...)
@@ -54,6 +55,11 @@ values. The print and summary methods ignore \code{...}.}
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
+\item{row_group}{optional vector with one label for each row of the table that you gave to
+\code{preprocess_traits()}, in the same order, for example the research group that measured the row.
+Every measured value of a group is then hidden together. Rows with the label \code{NA} are never hidden.
+It replaces \code{holdout}, so give one of the two.}
+
 \item{x}{A \code{pigauto_cv} object returned by \code{cross_validate()}.}
 
 \item{object}{A \code{pigauto_cv} object returned by
@@ -83,9 +89,13 @@ replicates. In \code{weighted} every test value counts equally, and
 \code{n} is their number, counted again in each replicate.}
 \item{k}{Number of folds.}
 \item{n_reps}{Number of replicates.}
-\item{holdout}{The chosen holdout mode.}
+\item{holdout}{The chosen holdout mode, or \code{"group"} with \code{row_group}.}
+\item{by_group}{With \code{row_group}, a data frame like \code{results} with the scores of each hidden group
+(column \code{group}). \code{interval_coverage} is the share of its values inside their intervals, and \code{n_values} is the
+number of values scored. NULL otherwise.}
 \item{fold_assignments}{For grouped modes, a data frame identifying the
 held-out species for each fold and replicate; NULL for cell mode.
+With \code{row_group}, it names the groups of each fold and their numbers of rows.
 In clade mode, species with the same number in \code{clade} (within
 one replicate) were hidden as one clade.}
 }
@@ -105,6 +115,10 @@ mean and standard deviation for every metric. Returns \code{x} invisibly.
 Additional arguments are ignored by this print method.
 }
 \details{
+With \code{row_group}, whole groups are put into k folds with similar numbers of rows, partly at random. A group with
+many rows can still make its fold larger than the others. A species that only one group measured has no values left when
+that group is hidden, so for that species it is also a test of a new species. The scores of each group are in \code{by_group}.
+
 Where the fits need parts of a phylogenetic graph, \code{cross_validate()} makes
 them once, shares them across folds and uses
 \code{k_eigen = 8L} when \code{k_eigen} is omitted. An
@@ -132,7 +146,7 @@ stratified by outcome class. The next fold is used for validation, and the
 rest for training. Grouped folds require at least two training observations
 and two training species for each trait.
 
-In species and clade modes, trait centering, scaling, observed ranges, and
+In species, clade and group modes, trait centering, scaling, observed ranges, and
 other trait-map statistics are recalculated using the training rows only.
 The trait types, factor levels and log-transform choices from the supplied
 preprocessed data remain fixed across folds. Specify these in advance when
@@ -193,6 +207,11 @@ cv_species <- cross_validate(preprocess_traits(traits, tree), tree,
                              k = 3L, seeds = 1L, holdout = "species",
                              gnn = FALSE, verbose = FALSE)
 cv_species$fold_assignments
+# Hide all rows of one group at a time (here three made-up research groups):
+lab <- rep(c("lab1", "lab2", "lab3"), 4L)
+cv_lab <- cross_validate(preprocess_traits(traits, tree), tree, k = 3L,
+                         seeds = 1L, row_group = lab, verbose = FALSE)
+cv_lab$by_group
 }
 }
 \seealso{

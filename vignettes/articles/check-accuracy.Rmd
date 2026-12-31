@@ -489,6 +489,43 @@ of a species, or `holdout = "clade"` for whole branches.
 
 </details>
 
+### Hide one research group at a time {#hide-groups}
+
+*This needs the development version after 0.15.0.*
+
+Rows can also belong together because one research group or one site measured them. If one group measures differently, scattered
+hidden values will not show it. Give `row_group` one label for each row, and every fold hides whole groups.
+
+Here we make a table with three rows per bird from six labs. Lab 1 measures wings 20% shorter.
+
+```{r group-data, message=FALSE, warning=FALSE}
+set.seed(1)
+records <- avonet300[rep(1:300, each = 3), c("Species_Key", "Mass", "Wing.Length")]
+lab <- sample(paste("lab", 1:6), 900, replace = TRUE)
+records$Mass <- records$Mass * exp(rnorm(900, 0, 0.05))
+records$Wing.Length <- records$Wing.Length * exp(rnorm(900, 0, 0.03)) *
+  ifelse(lab == "lab 1", 0.8, 1)
+
+pd_labs <- preprocess_traits(records, tree300, species_col = "Species_Key")
+by_lab <- cross_validate(pd_labs, tree300, k = 6L, seeds = 1L,
+                         row_group = lab, verbose = FALSE)
+
+wings <- subset(by_lab$by_group,
+                trait == "Wing.Length" & metric == "interval_coverage")
+wings <- wings[order(wings$group), c("group", "value")]
+print(wings, digits = 2, row.names = FALSE)
+```
+
+```{r group-scattered, include=FALSE, message=FALSE, warning=FALSE}
+scattered <- cross_validate(pd_labs, tree300, k = 6L, seeds = 1L, verbose = FALSE)$coverage_summary
+scattered <- scattered$weighted[scattered$trait == "Wing.Length"][1]
+pct <- function(x) paste0(round(100 * x), "%")
+```
+
+The intervals held only `r pct(wings$value[wings$group == "lab 1"])` of the wings of lab 1, and at least
+`r pct(min(wings$value[wings$group != "lab 1"]))` for each other lab. With scattered hidden values, coverage was `r pct(scattered)`, which does not
+show which lab is different. If you find such a group, look at how it measured before you fill gaps with its data.
+
 ## Classes: which ones are confused?
 
 A class has no interval, so we count right and wrong labels. We hide 75 diets and 75 yes/no
