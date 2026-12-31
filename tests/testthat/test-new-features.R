@@ -91,6 +91,10 @@ test_that("summary.pigauto_fit returns evaluation invisibly", {
 # ---- 3. plot.pigauto_fit ---------------------------------------------------
 
 test_that("plot.pigauto_fit history produces plots without error", {
+  # if no column helps, no network is trained, and the message says why
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, ...) logical(max(of)))
+  expect_error(plot(build_quick_fit(seed = 106)$fit, type = "history"), "no network was trained")
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, skip, ...) seq_len(max(of)) != skip)
   obj <- build_quick_fit(seed = 106)
   tmp <- tempfile(fileext = ".pdf")
   pdf(tmp)

@@ -459,6 +459,29 @@ ResidualPhyloDAE <- function(...) ResidualPhyloDAE_module()(...)
 # Training therefore also needs out-of-fold baseline means: see
 # .crossfit_baseline_mu(). Both output layers start at zero, so delta starts at
 # the baseline. The forward signature matches ResidualPhyloDAE.
+# With `blocks` > 1 the hidden units are those of several small networks side by
+# side (R/network_inputs.R), and only the weights inside each one are kept.
+BlockLinear_module <- local({
+  module <- NULL
+  function() {
+    if (is.null(module)) module <<- torch::nn_module(
+      "BlockLinear",
+      initialize = function(blocks, width) {
+        self$weight <- torch::nn_parameter(torch::torch_zeros(blocks, width, width))
+        self$bias <- torch::nn_parameter(torch::torch_zeros(blocks, width))
+      },
+      forward = function(h) {
+        size <- self$bias$shape
+        h <- h$view(c(-1L, size))$transpose(1L, 2L)
+        out <- torch::torch_baddbmm(self$bias$unsqueeze(2L), h, self$weight$transpose(2L, 3L))
+        out$transpose(1L, 2L)$reshape(c(-1L, prod(size)))
+      }
+    )
+    module
+  }
+})
+BlockLinear <- function(...) BlockLinear_module()(...)
+
 ColumnGraphNet_module <- local({
   module <- NULL
   function() {
@@ -466,12 +489,13 @@ ColumnGraphNet_module <- local({
   "ColumnGraphNet",
   initialize = function(input_dim, hidden_dim, n_user_cov = 0L,
                         n_gnn_layers = 0L, n_heads = 4L, ffn_mult = 4L,
-                        dropout = 0.10) {
+                        dropout = 0.10, blocks = 1L) {
     self$p <- as.integer(input_dim)
+    self$blocks <- as.integer(blocks)
     self$n_user_cov <- as.integer(n_user_cov)
     self$n_gnn_layers <- as.integer(n_gnn_layers)
     self$enc1 <- torch::nn_linear(2L * self$p + self$n_user_cov, hidden_dim)
-    self$enc2 <- torch::nn_linear(hidden_dim, hidden_dim)
+    self$enc2 <- if (self$blocks > 1L) BlockLinear(self$blocks, as.integer(hidden_dim / self$blocks)) else torch::nn_linear(hidden_dim, hidden_dim)
     self$column_out <- torch::nn_linear(hidden_dim, self$p)
     torch::nn_init_zeros_(self$column_out$weight)
     torch::nn_init_zeros_(self$column_out$bias)

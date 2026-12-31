@@ -127,7 +127,17 @@
 #' `network = "columns"` reads the measured columns of a row, traits and covariates alike, with a flag for which
 #' traits are measured; the value being predicted is always hidden. The measured values are split into five folds,
 #' and for each one baseline and one network are fitted without it. The mean of the five networks, added to the
-#' baseline mean, fills the gaps. The gate is chosen on values the predicting network never saw and opens only if
+#' baseline mean, fills the gaps.
+#'
+#' Without graph layers (the default with one row per species) each trait has a small network of its own, which reads
+#' only the columns that help to explain what the baseline missed. pigauto tests each column by itself, with a smooth
+#' curve and by whether it was measured, and the product of each two columns (with more than 30 columns, of the 30 most
+#' promising). With only one other column it is always read. Three columns that matter only together are not found. A trait for which no column helps has no network
+#' and keeps the baseline. The choice for a fold uses none of its values. `model_config$net_reads` of the fit shows
+#' it (fold by trait by column). With graph layers one network reads all columns for all traits, and many unrelated
+#' columns can take its gain away.
+#'
+#' The gate is chosen on values the predicting network never saw and opens only if
 #' the gain is more than one standard error. At a gap the networks may move a fill from the baseline by at most
 #' 1.5 times the largest move seen at the left-out values, because they can go badly wrong outside the measured
 #' range; [predict()][predict.pigauto_fit] marks such gaps (`beyond_range`) and widens their intervals if the
@@ -1138,7 +1148,8 @@ fit_pigauto <- function(
       epochs = epochs, lr = lr, weight_decay = weight_decay,
       warmup_epochs = warmup_epochs, corruption_rate = corruption_rate,
       lambda_shrink = lambda_shrink, clip_norm = clip_norm,
-      eval_every = eval_every, device = device, verbose = verbose
+      eval_every = eval_every, device = device, verbose = verbose,
+      covariate_names = if (has_covariates) colnames(data$covariates)[covariate_order]
     )
     column_fit$delta[, column_order] <- column_fit$delta
     column_fit$scored[, column_order] <- column_fit$scored
@@ -1148,7 +1159,8 @@ fit_pigauto <- function(
     column_order    = column_order,
     covariate_order = covariate_order,
     input_dim    = p,
-    hidden_dim   = as.integer(hidden_dim),
+    hidden_dim   = as.integer(column_fit$hidden %||% hidden_dim),
+    blocks       = column_fit$blocks %||% 1L,
     n_user_cov   = as.integer(n_user_cov),
     n_gnn_layers = as.integer(n_gnn_layers),
     n_heads      = as.integer(n_heads),
@@ -1807,6 +1819,9 @@ fit_pigauto <- function(
   # ---- Build result object ---------------------------------------------------
   model_config <- list(
     hidden_dim             = hidden_dim,
+    net_hidden_dim         = if (columns) column_fit$hidden,
+    net_blocks             = if (columns) column_fit$blocks,
+    net_reads              = if (columns) column_fit$reads,
     k_eigen                = k_eigen,
     n_gnn_layers           = n_gnn_layers,
     gate_cap               = gate_cap,

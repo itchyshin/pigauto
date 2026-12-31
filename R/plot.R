@@ -133,6 +133,7 @@ plot.pigauto_result <- function(x, ...) {
            "gnn = FALSE (no GNN was trained). Use type = \"gates\", or refit ",
            "with gnn = TRUE.", call. = FALSE)
     }
+    if (!is.null(x$model_config$net_reads)) stop("No training history: no other trait or covariate helped to explain what the baseline missed, so no network was trained.")
     stop("No training history available in this pigauto_fit object.")
   }
 

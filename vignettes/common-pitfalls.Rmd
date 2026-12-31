@@ -520,12 +520,12 @@ both[both$metric == "rmse",
 
 ```
 #>         trait mean_baseline sd_baseline  mean_gnn     sd_gnn
-#> 3        Mass     0.3654454  0.06610722 0.3654454 0.06610722
+#> 3        Mass     0.3654454  0.06610722 0.3644733 0.06445983
 #> 6 Wing.Length     0.3756967  0.06964146 0.3756967 0.06964146
 ```
 
 Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
-better; this took about 20 seconds). The network is not worth its time for these two
+better). The network is not worth its time for these two
 traits. `impute()` gives [the same answer](gnn-architecture.html#compare-the-baseline-with-the-gnn).
 
 If you expect the network to help (e.g., because one trait follows a curve in another, or in a

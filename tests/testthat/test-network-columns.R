@@ -198,6 +198,8 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   })
   val <- matrix(FALSE, 40, 2)
   val[c(10, 55)] <- TRUE
+  # (these columns are noise, so that by itself no network would read anything)
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, skip, ...) seq_len(max(of)) != skip)
   oof <- function(X, target = X) {
     set.seed(1)
     torch::torch_manual_seed(1)

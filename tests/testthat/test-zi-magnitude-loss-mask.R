@@ -24,7 +24,8 @@ make_zi_fixture <- function(n = 40L, seed = 11L) {
 test_that("[C6] zi_count magnitude loss excludes observed-zero cells", {
   skip_if_no_libtorch()
   # CPU keeps the tiny fits deterministic (MPS index backward is flaky).
-  withr::local_options(pigauto.device = "cpu")
+  # (the loop in R, whose loss can be watched; test-fast-network.R compares the compiled one with it)
+  withr::local_options(pigauto.device = "cpu", pigauto.fast_network = FALSE)
   fx <- make_zi_fixture()
   d <- preprocess_traits(fx$df, fx$tree, trait_types = c(z = "zi_count"))
   tm <- Filter(function(t) identical(t$type, "zi_count"), d$trait_map)[[1]]

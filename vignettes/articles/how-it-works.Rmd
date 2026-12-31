@@ -454,7 +454,9 @@ The network is off by default. With `gnn = TRUE` pigauto uses `network = "column
 It can learn a curve, which the joint model cannot.
 
 The network reads one row: its measured traits, a flag for each that says whether it is measured, and the
-covariates. The value being predicted is always hidden. With several rows per species, one graph layer also
+covariates. The value being predicted is always hidden. With one row per species each trait has a small network of its
+own. It reads only the columns that help to explain what the joint model missed, so unrelated columns do no harm.
+pigauto tests every column with a smooth curve, and every two columns by their product. With several rows per species, one graph layer also
 passes information between related species (`n_gnn_layers`). Five networks are trained, each without one fifth
 of the measured values, on baselines fitted without those values. What they add to the baseline is averaged:
 

@@ -105,6 +105,8 @@ test_that("[T2A] plot_history_gg returns a ggplot for a fit with $history", {
   td <- .tcov_make_data(n = 20L, seed = 2L)
   pd <- preprocess_traits(td$df, td$tree)
   spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  # (noise: by itself no network would read anything)
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, skip, ...) seq_len(max(of)) != skip)
   fit <- fit_pigauto(pd, td$tree, splits = spl,
                      epochs = 10L, eval_every = 5L, patience = 5L,
                      verbose = FALSE, seed = 1, gnn = TRUE)
