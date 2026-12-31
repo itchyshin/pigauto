@@ -170,9 +170,10 @@ took 2,000 species at random (1,969 for heat limits), hid 20% of the measured va
 
 "Helped" means an error at least 5% lower, and "worse" at least 2% higher, and consistently so (|t| above 2 over the ten repeats). For heat tolerance the rule was 5% lower per row and per species.
 
-Three things stand out:
+Four things stand out:
 
 - **It rarely helps.** That was 2 of 37 traits. Where it helped, the table held latitude and longitude, which can act through curves.
+- **Squares were not enough for those two.** We checked this afterwards. With the square of every number added as an extra column, the default model gained 2% for range size and 1% for the upper heat limit.
 - **It did no harm.** For 25 of the 36 traits in the first seven tables the weight was 0 every time, so the fills were the same as without the network.
 - **We could not guess it.** We expected the lower limit to gain, because cold depends on latitude, but its error fell by only 1.6%.
 
