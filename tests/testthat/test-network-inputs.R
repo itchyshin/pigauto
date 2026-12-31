@@ -245,3 +245,12 @@ test_that("covariates that never change where the trait is measured do not stop 
   r <- suppressWarnings(impute(d, tree, covariates = data.frame(y = x[, 1], b = x[, 2], c = x[, 3]), gnn = TRUE, epochs = 10L, seed = 1, verbose = FALSE))
   expect_false(anyNA(completed_data(r)$y)); expect_identical(anyDuplicated(dimnames(r$fit$model_config$net_reads)[[3]]), 0L)
 })
+
+test_that("a trait with gaps is found when it only matters by where it is missing", {
+  # The baseline used t2 where it was measured, so there it missed less of the curve in x.
+  set.seed(15); n <- 600; found <- vapply(1:10, function(i) {
+    x <- stats::rnorm(n); there <- stats::runif(n) < 0.7; X <- cbind(0, ifelse(there, stats::rnorm(n), 0), x, stats::rnorm(n))
+    y <- cbind(sin(2 * x) * ifelse(there, 0.6, 1.4) + stats::rnorm(n, 0, 0.7)); seen <- X < Inf; seen[, 2L] <- there
+    .useful_columns(y, X, seen, 1:4, skip = 1L, empty = !seen) }, logical(4))
+  expect_gte(sum(found[2L, ]), 9); expect_true(all(found[3L, ])); expect_lte(sum(found[4L, ]), 3)
+})

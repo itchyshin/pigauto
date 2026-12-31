@@ -40,7 +40,16 @@ make <- function(kind, n, i) {
   else if (kind == "modulated") { x <- N(5); y <- mix(x$x2 * exp(-x$x1^2)); useful <- c("x1", "x2") }
   else if (kind == "opposite3") { g <- sample(rep_len(1:3, n)); x <- N(4); f <- c(1, 0, -1)[g] * (exp(-x$x1^2) - .577); x$group <- factor(c("a", "b", "c")[g]); y <- mix(f); useful <- c("x1", "group.a", "group.b", "group.c") }
   else if (kind == "nullfac") { x <- N(5); x$group <- factor(letters[sample(rep_len(1:6, n))]); y <- mix(x$x1 + .5 * x$x2 + .4 * as.integer(x$group) / 3); useful <- "x1" }
+  else if (kind == "theirs") {   # close to nonlinear_cov of script/sim_bench/ablation_use_trait_attention.R
+    env <- rnorm(n); x <- data.frame(env = env); b <- tree(); y <- sqrt(.4) * b + sqrt(.4) * sin(2 * env) + sqrt(.2) * rnorm(n)
+    t2 <- .7 * y + sqrt(.51) * tree(); t2[sample.int(n, round(.3 * n))] <- NA; extra <- list(t2 = t2); useful <- c("env", "t2") }
+  # new kinds: related traits with gaps beside covariates with curves
+  else if (kind == "gapcurve") { x <- N(3); y <- mix(exp(-x$x1^2)); extra <- list(t2 = .6 * y + .8 * rest(.5), t3 = rest(.5)); useful <- c("x1", "t2") }
+  else if (kind == "gapmany") { x <- N(4); y <- mix(exp(-x$x1^2) + .5 * abs(x$x2)); extra <- setNames(lapply(1:8, function(j) if (j <= 3) .6 * y + .8 * rest(.5) else rest(.5)), paste0("t", 1:8)); useful <- c("x1", "x2", "t1", "t2", "t3") }
+  else if (kind == "gapnull") { x <- N(4); y <- mix(exp(-x$x1^2)); extra <- setNames(lapply(1:8, function(j) rest(.5)), paste0("t", 1:8)); useful <- "x1" }
+  else if (kind == "gapline") { x <- N(3); y <- mix(x$x1); extra <- list(t2 = .6 * y + .8 * rest(.5), t3 = rest(.5)); useful <- character() }
   else stop("unknown ", kind)
+  if (startsWith(kind, "gap") && kind != "gapsdep") for (v in names(extra)) extra[[v]][sample.int(n, round(.4 * n))] <- NA
   if (is.null(hide)) hide <- sample.int(n, round(.3 * n))
   d <- as.data.frame(c(list(y = y), extra), row.names = tr$tip.label, optional = TRUE); rownames(d) <- tr$tip.label
   truth <- d$y; d$y[hide] <- NA

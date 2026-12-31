@@ -54,7 +54,7 @@
 #'
 #' Each other trait and each covariate is tested by itself, with a curve and by whether it was measured. Some columns matter only
 #' together with others, so more tests follow: each pair of columns (`level_pairs`) and the products of three (`level_triples`), each column left after the curves of those already
-#' found are taken out (`level_steps`), and the direction in which all columns vary together (`level_shared`), for a cause that shows a little
+#' found are taken out (`level_steps`; also by whether those curves differ where the column is missing), and the direction in which all columns vary together (`level_shared`), for a cause that shows a little
 #' in many columns.
 #' @param Y Matrix from `.baseline_misses()`, NA where it may not be used.
 #' @param X Values of all candidates. @param seen Which of them may be read. @param of Candidate number of each column of X.
@@ -102,7 +102,7 @@
     cols <- which(of == s & colSums(!is.na(score)) > 0L)
     parts <- lapply(cols, function(j) { z <- score[, j]; two <- length(unique(z[!is.na(z)])) < 3L; z[is.na(z)] <- 0; if (two) cbind(z) else cbind(z, z^2, z^3, z^4) })
     pick <- function(m) do.call(cbind, lapply(parts, function(z) z[, seq_len(min(m, ncol(z))), drop = FALSE]))
-    terms[[s]] <- list(known = !is.na(score[, cols[1L]]), curve = pick(4L), bend = pick(2L), line = pick(1L))
+    terms[[s]] <- list(known = !is.na(score[, cols[1L]]), gone = if (!is.null(empty)) empty[, cols[1L]] & is.na(score[, cols[1L]]), curve = pick(4L), bend = pick(2L), line = pick(1L))
   }
   # Factors with many classes have very many products: too many to test with these rows, and very slow.
   fits <- function(products, ok, others = 0L) products <= sum(ok) / 2 && products + others <= 200L
@@ -166,6 +166,13 @@
       each <- .explains(y, new$curve[ok, , drop = FALSE], given = rest)
       rest <- .given(y, cbind(A, new$curve)[ok, , drop = FALSE])
       each <- c(each, vapply(base, function(b) if (fits(ncol(b$bend) * ncol(new$line), ok)) .explains(y, times(b$bend, new$line, ok), given = rest, robust = level) else 1, 0))
+      # A trait with gaps also matters by where it is missing: there the baseline could not use it, so it missed more of what
+      # the columns found explain.
+      either <- rows & (new$known | new$gone %||% FALSE); flag <- !new$known[either] + 0
+      if (min(sum(flag), sum(!flag)) >= 10L) {
+        y <- Y[either, , drop = FALSE]; rest <- .given(y, cbind(A[either, , drop = FALSE], flag))
+        each <- c(each, vapply(base, function(b) if (fits(ncol(b$curve), either)) .explains(y, b$curve[either, , drop = FALSE] * flag, given = rest, robust = level) else 1, 0))
+      }
       p[i] <- min(1, min(each) * length(each))
     }
     add <- left[stats::p.adjust(p, "BH") < level]; if (!length(add)) break

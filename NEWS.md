@@ -7,6 +7,7 @@
 - pigauto tests each column alone, then two or three together, and then each again once the strongest are accounted for. So it finds columns that
   matter only together, such as rain that helps only where it is warm, or a curve that differs between groups. If none stands out, all are read when there
   are at most eight.
+- It also tests whether a related trait matters by where it is missing. There the default model cannot use that trait, so the network has more to correct.
 - We compared it with the network of 0.14.0 on 27 kinds of new simulated tables. With 300 species the error was clearly lower in 24 kinds (by 4% to 32%) and 1% higher in one.
   Two kinds of table went the other way elsewhere: 13% higher with 100 species when a trait depends on differences between covariates, and 2% to 3% higher with 1,000 species when many
   traits each say a little about one hidden cause.

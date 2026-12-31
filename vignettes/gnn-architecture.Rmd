@@ -188,6 +188,10 @@ We made 27 kinds of tables to test this, most with several covariates, and compa
 - With 100 species, a trait that depended on two differences between covariates had an error 13% higher than with the network of 0.14.0 (still 10% lower than without a network).
 - With 1,000 species, when many traits each say a little about one hidden cause, the error was 2% to 3% higher (two kinds).
 
+A related trait with gaps needs one more test. Where it is missing, the default model cannot use it, so there is more left for the network to
+correct. pigauto therefore also tests whether the curves it found differ between species with and without that trait. In tables with one such trait and a covariate that acts through a wave, this lowered the
+error by 4% to 5% with 300 or 1,000 species (40 new tables each).
+
 `fit$model_config$net_reads` shows which columns each network reads.
 
 ### Several covariates at once
