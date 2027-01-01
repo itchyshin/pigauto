@@ -8,7 +8,7 @@
 
 #' Simulate non-BM trait data for benchmarking
 #'
-#' \[Deprecated\] `simulate_non_bm()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `simulate_non_bm()` is deprecated and will be removed in a later version. Use
 #' [cross_validate()], with `gnn = TRUE` and `FALSE`. To simulate traits, see [ape::rTraitCont()].
 #'
 #' Generates species trait data under models that deviate from Brownian Motion.

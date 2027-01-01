@@ -146,7 +146,7 @@ there are no validation cells.}
 for all traits. \code{"older"}: the model of version 0.13.0, to which the
 other arguments about routes, lambda and solvers belong.
 \strong{Deprecated:} asking for the older model. This choice will be removed in
-the next version. pigauto warns once in a session when
+a later version. pigauto warns once in a session when
 \code{trait_model = "older"}, or a setting that selects that model, is asked for.
 For new work leave them out. pigauto still uses parts of the older model by itself
 for traits that the joint model cannot take, and when the joint model cannot be

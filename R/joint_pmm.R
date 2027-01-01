@@ -53,7 +53,7 @@
         is.null(getOption("pigauto.joint_model"))) {
       message("The supplied 'baseline' comes from the joint model, so the network is trained on top of ",
               "that model, which is not tested enough. For the network of pigauto 0.13.0 fit the baseline ",
-              "with fit_baseline(..., trait_model = \"older\") (deprecated: to be removed in the next version).")
+              "with fit_baseline(..., trait_model = \"older\") (deprecated: to be removed in a later version).")
     }
     return(from)
   }
@@ -87,7 +87,7 @@
   message(...)
 }
 # Asking for the older model is deprecated; that choice is to be removed in the
-# next version. One warning in a session, when the user asks for it or for a
+# later version. One warning in a session, when the user asks for it or for a
 # setting that selects it (`what`); never when pigauto uses it by itself (the
 # fallback, and traits outside the joint model). TRUE when the warning was given.
 .warn_older <- function(what) {
@@ -96,20 +96,20 @@
   warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
     list(message = paste0(
       "The older model of pigauto 0.13.0 (selected by ", paste(what, collapse = ", "),
-      ") is deprecated and will be removed in the next version. Use the default, the joint model ",
+      ") is deprecated and will be removed in a later version. Use the default, the joint model ",
       "for all traits (leave ", if (length(what) > 1L) "these" else "this",
       " out). pigauto still uses parts of the older model by itself for traits that the joint ",
       "model cannot take, and when the joint model cannot be fitted."), call = NULL)))
   invisible(TRUE)
 }
 
-# The same for other choices that go in the next version: one warning per session for each
+# The same for other choices that go in a later version: one warning per session for each
 # `key`, all in one form. `...` is added after it.
 .warn_deprecated_once <- function(key, what, use, ...) {
   if (key %in% .said$quiet || exists(key, envir = .said, inherits = FALSE)) return(invisible())
   assign(key, TRUE, envir = .said)
   warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
-                    list(message = paste0(what, " is deprecated and will be removed in the next version. Use ",
+                    list(message = paste0(what, " is deprecated and will be removed in a later version. Use ",
                                           use, ".", ...), call = NULL)))
   invisible()
 }

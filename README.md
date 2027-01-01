@@ -23,11 +23,11 @@ ordered states, proportions, counts with many zeros, and compositions (such as d
 
 ```r
 # install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.15.0")
+pak::pak("itchyshin/pigauto@v0.15.1")
 packageVersion("pigauto")
 ```
 
-This page is about version 0.15.0, which is on GitHub. It contains C++ code, so R needs a C++ compiler to
+This page is about version 0.15.1, which is on GitHub. It contains C++ code, so R needs a C++ compiler to
 install it: Rtools on Windows, the Command Line Tools on a Mac (`xcode-select --install`). CRAN
 (`install.packages("pigauto")`) still has version 0.11.1, which uses older methods and gives other numbers.
 For the newest code, use `pak::pak("itchyshin/pigauto")`. What changed is in the
@@ -102,8 +102,8 @@ class ([why](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html#m
 
 Your table needs one species in each row, `NA` for each missing value, and the same species names as the tree.
 `read_traits()` moves the species column into the row names. `read_tree()` reads Newick and NEXUS files. The tree
-needs branch lengths, may have polytomies, and need not be rooted (except for `cross_validate(holdout = "clade")`
-and `trait_signal()`).
+needs branch lengths, may have polytomies, and need not be rooted (except with `holdout = "clade"` in
+`cross_validate()` and `compare_network()`).
 
 ```r
 traits <- read_traits("traits.csv", species_col = "species")
@@ -230,7 +230,7 @@ To use measurements that differ between rows (such as test temperature), give th
   counts, ordered states, proportions and the non-zero size of `zi_count` traits. There are none for binary,
   categorical or compositional traits, which have `result$prediction$probabilities` instead: class probabilities, or the
   predicted proportions of a composition. (`conformal_lower` and
-  `conformal_upper` are old copies that will be removed in the next version.)
+  `conformal_upper` are old copies that will be removed in a later version.)
 - **`result$prediction$se`** is a standard deviation for numeric traits. For binary and categorical traits it is an
   uncertainty score (0 means certain), not a standard error
   ([more](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#the-se-column)).
@@ -280,7 +280,7 @@ Most users can keep the defaults. `gnn = TRUE` adds an optional neural network. 
 curve in another trait (`impute()` warns when it finds one) or in a covariate, or when covariates act together. It
 needs `torch::install_torch()` once ([when it helps](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#when-is-the-gnn-worth-trying)).
 See `?impute` before you change how the model is fitted. `trait_model = "older"`, and the settings that only the
-older model has, are deprecated and will be removed in the next version. pigauto asks for at most 2 processor
+older model has, are deprecated and will be removed in a later version. pigauto asks for at most 2 processor
 threads by default ([to change that](https://itchyshin.github.io/pigauto/articles/processor-cores.html)).
 
 ## More help

@@ -1,7 +1,7 @@
 #' Plot training history (ggplot2, deprecated)
 #'
 #' @description
-#' \[Deprecated\] `plot_history_gg()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `plot_history_gg()` is deprecated and will be removed in a later version. Use
 #' `plot(fit, type = "history")`. If the fit has GNN training history, use the base-R S3 method
 #' with \code{type = "history"}. The default \code{gnn = FALSE} fit has no
 #' training history; for that fit, use \code{plot(fit)} to show its gates or

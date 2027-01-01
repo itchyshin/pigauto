@@ -18,7 +18,7 @@
 Invisible \code{NULL}.
 }
 \description{
-\strong{\link{Deprecated}} It plots the result of \code{\link[=simulate_benchmark]{simulate_benchmark()}}, and both will be removed in the next version. To
+\strong{\link{Deprecated}} It plots the result of \code{\link[=simulate_benchmark]{simulate_benchmark()}}, and both will be removed in a later version. To
 compare settings on your own data, use \code{\link[=cross_validate]{cross_validate()}}.
 }
 \examples{

@@ -77,3 +77,10 @@ test_that("the warning says which intervals were widened", {
   said <- testthat::capture_warnings(.warn_beyond(d, X, 0L, tm, c("a", "b")))
   expect_no_match(said, "widened")
 })
+
+test_that("a trait with a conformal rule is told as widened", {
+  tm <- lapply(c("a", "b", "c"), function(n) list(name = n))
+  expect_identical(.never_widened(tm, c(a = "se", b = "conformal_se", c = "conformal")), "a")
+  expect_identical(.never_widened(tm, c(a = "se", b = NA, c = "se")), c("a", "b", "c"))
+  expect_identical(.never_widened(tm, NULL), c("a", "b", "c"))
+})

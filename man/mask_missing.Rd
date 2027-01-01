@@ -13,7 +13,7 @@ mask_missing(X)
 Logical matrix, \code{TRUE} = observed (non-missing) in \code{X}.
 }
 \description{
-[Deprecated] \code{mask_missing()} is deprecated and will be removed in the next version. Use \code{!is.na(X)}.
+[Deprecated] \code{mask_missing()} is deprecated and will be removed in a later version. Use \code{!is.na(X)}.
 }
 \details{
 Returns a logical matrix of the same dimensions as \code{X}. Here

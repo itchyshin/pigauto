@@ -491,7 +491,7 @@ of a species, or `holdout = "clade"` for whole branches.
 
 ### Hide one research group at a time {#hide-groups}
 
-*This needs the development version after 0.15.0 ([how to install it](getting-started.html#install-development)).*
+*This needs version 0.15.1 or later ([how to install it](getting-started.html#install-from-github)).*
 
 Rows can also belong together because one research group or one site measured them. If one group measures differently, scattered
 hidden values will not show it. Give `row_group` one label for each row, and every fold hides whole groups.
@@ -666,7 +666,7 @@ c(off = typical_error(off$predicted, off$hidden),
 
 We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 1.37-fold
 with it on, so we leave it off. This is one set of 60 birds, so use several for a real decision:
-`compare_network()`, in the development version after 0.15.0, does this in one call ([how to use it](use-the-network.html)). `cross_validate()` also compares the two on
+`compare_network()`, in version 0.15.1 or later, does this in one call ([how to use it](use-the-network.html)). `cross_validate()` also compares the two on
 folds: run it with `gnn = TRUE` and `gnn = FALSE` and the same `seeds`. (`compare_methods()` is deprecated.)
 
 ## Use your own data

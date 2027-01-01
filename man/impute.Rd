@@ -160,7 +160,7 @@ mice or when values must come from the measured pool; for tail safety prefer \co
 Default \code{"none"}. A matched fill can lie outside its own 95\% interval.}
 
 \item{safety_floor, phylo_signal_gate, phylo_signal_threshold, phylo_signal_method}{[Deprecated] Leave
-them out; they will be removed in the next version. \code{safety_floor = TRUE} lets the trait average take
+them out; they will be removed in a later version. \code{safety_floor = TRUE} lets the trait average take
 part in a fill (see "Safety floor"). \code{phylo_signal_gate = TRUE} (default \code{FALSE}) estimates Pagel's
 lambda of each trait from the training cells, and after calibration gives traits below
 \code{phylo_signal_threshold} (default \code{0.2}) to the mean (with \code{safety_floor = TRUE}) or to Brownian motion

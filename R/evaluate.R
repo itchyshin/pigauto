@@ -653,7 +653,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 
 #' Compare the baseline and the network across replicates
 #'
-#' \[Deprecated\] `compare_methods()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `compare_methods()` is deprecated and will be removed in a later version. Use
 #' [cross_validate()], with `gnn = TRUE` and `FALSE` and the same `seeds`, so that both hide the same values.
 #'
 #' Compares the baseline alone with pigauto's neural network on top of it (with

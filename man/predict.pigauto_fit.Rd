@@ -86,7 +86,7 @@ measured rows, compositions), else \code{NULL}.}
 \item{interval_lower, interval_upper}{95\% limits on the original scale (see "Intervals"). Ordinal limits
 are rounded zero-based class numbers (add 1 for the position among the levels). Counts are never below
 0. \code{NA} where neither an SE nor a conformal score exists; both \code{NULL} when no trait has limits.
-\code{conformal_lower} and \code{conformal_upper} are old copies that go in the next version.}
+\code{conformal_lower} and \code{conformal_upper} are old copies that go in a later version.}
 \item{interval_method}{Rule per trait: \code{"se"} (each gap its own), \code{"conformal_se"} (SE times a conformal
 factor, for a trait the network helps to fill), \code{"conformal"} (one width), \code{"mixed"} or \code{NA}.}
 \item{beyond_range}{With \code{gnn = TRUE}, per trait: \code{NA} measured, 0 the other values of the row are within

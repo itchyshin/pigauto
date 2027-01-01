@@ -182,7 +182,7 @@ stream is used.
 
 \section{Deprecated draw methods}{
 
-\code{"mc_dropout"} and \code{"conformal"} and the arguments only they use will be removed in the next version. Their data
+\code{"mc_dropout"} and \code{"conformal"} and the arguments only they use will be removed in a later version. Their data
 sets show how sensitive predictions are to the tree and must not be pooled. \code{"mc_dropout"}: one completion per
 tree is a deterministic prediction; with \code{m_per_tree > 1} independent noise on latent cells (baseline SD, plus
 dropout if \code{gnn = TRUE}) adds variation, not joint Brownian draws. Yes/no, unordered and the zero part of

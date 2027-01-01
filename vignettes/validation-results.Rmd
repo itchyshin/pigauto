@@ -106,7 +106,7 @@ too small or too large on average.
 
 ### The default draws of `multi_impute()` {#present-default}
 
-By default, `multi_impute()` draws from the joint model that `impute()` uses, fitted by restricted maximum likelihood (AI-REML). For numbers, each
+By default, `multi_impute()` draws from the joint model that `impute()` uses, fitted by restricted maximum likelihood (REML). For numbers, each
 completed data set has its own independent draw of the covariances around that fit. With yes/no traits or classes and more than 100 species, four
 short Markov chains make these draws.
 

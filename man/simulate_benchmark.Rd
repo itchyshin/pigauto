@@ -93,7 +93,7 @@ The print method returns \code{x} invisibly.
 The summary method returns \code{object$summary} invisibly.
 }
 \description{
-[Deprecated] \code{simulate_benchmark()} is deprecated and will be removed in the next version. Use
+[Deprecated] \code{simulate_benchmark()} is deprecated and will be removed in a later version. Use
 \code{\link[=cross_validate]{cross_validate()}}, with \code{gnn = TRUE} and \code{FALSE}, on your own data.
 }
 \details{

@@ -17,17 +17,17 @@ here takes seconds.
 
 ## Install pigauto
 
-This page was written for version 0.15.0. That version is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
+This page was written for version 0.15.1. That version is on GitHub, so install it as shown below. (`install.packages("pigauto")` gives you
 0.11.1 from CRAN, which uses an older model and gives other numbers.)
 
-### Version 0.15.0 from GitHub {#install-from-github}
+### Version 0.15.1 from GitHub {#install-from-github}
 
-Version 0.15.0 contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
+Version 0.15.1 contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
 (`xcode-select --install`).
 
 ```r
 install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.15.0")
+pak::pak("itchyshin/pigauto@v0.15.1")
 packageVersion("pigauto")
 ```
 

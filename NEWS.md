@@ -1,4 +1,4 @@
-# pigauto (development version)
+# pigauto 0.15.1
 
 - New `compare_network()` hides some of the values you measured, fills them with and without the neural network, and advises for each trait
   whether to use it. It can hide single values, whole species or groups of relatives.
@@ -9,15 +9,26 @@
   and gives the error and interval coverage of each group in `by_group`
   ([#418](https://github.com/itchyshin/pigauto/issues/418)).
 - `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
-  before, and the check said `ready`. `multi_impute()` stops with the same message.
+  before, and the check said `ready`. `multi_impute()` stops with the same message. If your classes are number codes, ten or more of them, declare the trait in `trait_types`.
+- Several rows per species: the fill of a gap no longer depends on how the levels of a factor covariate are named. It did when no row with that level had a measured value of the trait.
+  In simulated tables with a factor of four levels the fills changed by at most 0.03 standard deviations of the trait. Where a level had no measured value of the trait, the intervals had been about half as wide as
+  they should be. With one row per species, number covariates or factors with two levels nothing changes.
+- Several rows per species: the weak prior on the effects of covariates on a composition now follows the spread of the composition. It was too weak for a composition that varies little and too
+  strong for one that varies a lot.
+- With `gnn = TRUE`, the warning about fills beyond the measured data now says which intervals were widened. It never did. The warning that a simpler model was fitted to the species means now says correctly
+  what still differs between rows.
+- The page [How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html) was checked line by line against the code and corrected. It now says when the search uses AI-REML, and that `impute()` widens
+  standard errors where its errors on hidden values are larger than expected. The equations of the older model are in the
+  [0.14.0 source of the page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 - "Common pitfalls" has a new section on zeros that mean "does not apply", such as the wood density of a herb.
 - `trait_signal()` takes the same trees as `impute()`: branches of length zero, trees without a root and trees with a branch below the root no longer stop it, and species that are not on the
   tree are left out with a message ([#419](https://github.com/itchyshin/pigauto/issues/419)).
 - `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
-  the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
+  the filled values. With one row per species, `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
   In simulated tables the slope of a squared term came out about a quarter too small. The page on regression shows what to do about it. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
 - `cross_validate()` stops when `seeds` is empty, uses a repeated seed once with a warning, and warns when some folds hold no value of a trait. Before, a repeated seed counted the same folds twice.
 - Clearer messages for a column without a name, for a yes/no trait coded 1 and 2, and for a table whose only gaps are in species that are not on the tree.
+- The old functions and settings that 0.15.0 announced as going in the next version all still work. Their messages now say that they go in a later version.
 - `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0

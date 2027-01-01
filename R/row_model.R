@@ -12,7 +12,8 @@
 # Rows of the table in the form the compiled pass takes. Y: rows x traits; X:
 # fixed effects, the first column 1; z: loading of the slopes (NULL: none);
 # sp: species of a row (tip of the tree); grp: group of a row, or NULL.
-.rm_data <- function(Y, X, sp, tree, z = NULL, grp = NULL) {
+# spare: how many columns of X repeat what the others say (the levels of a factor add up to one).
+.rm_data <- function(Y, X, sp, tree, z = NULL, grp = NULL, spare = 0L) {
   Y <- as.matrix(Y); X <- as.matrix(X)
   # (the compiled pass holds at most 24 columns of species values: a level of every trait, and a slope)
   if (ncol(Y) * (if (is.null(z)) 1L else 2L) > 24L) {
@@ -29,7 +30,7 @@
   size <- colMeans(X[use, -1L, drop = FALSE]^2); all <- colMeans(X[, -1L, drop = FALSE]^2)
   # (with more than four columns each effect is expected to be smaller, so that all together stay as
   # weak a guess as a few: otherwise the draws ran far out of range with nearly as many columns as rows)
-  prior <- c(0, max(1, sum(size > 1e-12 * all) - 3) / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
+  prior <- c(0, max(1, sum(size > 1e-12 * all) - spare - 3) / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
   list(Y = Y, X = X, z = if (is.null(z)) numeric(nrow(Y)) else z, slopes = !is.null(z),
        sp = as.integer(sp), grp = if (G) as.integer(grp) else integer(0), G = G, S = top$n_tip,
        K = ncol(Y), top = top, use = use, prior = prior, sdy = sdy,
