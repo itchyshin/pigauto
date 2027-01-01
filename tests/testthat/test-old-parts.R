@@ -1,4 +1,4 @@
-# Parts that go in the next version: each gives one warning of one form in a session,
+# Parts that go in a later version: each gives one warning of one form in a session,
 # and none without being asked for.
 
 new_session <- function(env = parent.frame()) {
@@ -27,7 +27,7 @@ old_data <- function(n = 30L) {
   list(tree = tree, df = df, pd = preprocess_traits(df, tree, log_transform = FALSE),
        trees = list(tree, ape::rcoal(n, tip.label = tree$tip.label)))
 }
-common <- " is deprecated and will be removed in the next version\\. Use .+\\."
+common <- " is deprecated and will be removed in a later version\\. Use .+\\."
 
 test_that("each old part warns once, in the common form", {
   d <- old_data()

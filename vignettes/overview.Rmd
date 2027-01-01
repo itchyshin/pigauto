@@ -284,9 +284,9 @@ towards zero. This route is experimental: [which imputations can be pooled](mult
 
 ## Which version do you need? {#which-version}
 
-Take version 0.15.0 ([how to install it](getting-started.html#install-from-github)). Most of these tutorials also work with
-version 0.14.0. Three do not: [what to measure next](what-to-measure-next.html), [plots](visualisation.html) and
-[the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. CRAN still has version
+Take version 0.15.1 ([how to install it](getting-started.html#install-from-github)). Most of these tutorials also work with
+version 0.14.0. Four do not: [what to measure next](what-to-measure-next.html), [plots](visualisation.html),
+[the network page](gnn-architecture.html) and [the network on your own data](use-the-network.html). A page says so if one of its parts needs 0.15.1. `packageVersion("pigauto")` shows what you have. CRAN still has version
 0.11.1, which uses older methods and gives other numbers ([changelog](https://itchyshin.github.io/pigauto/news/index.html)).
 
 ## How long will it take, and how much memory? {#time-and-memory}

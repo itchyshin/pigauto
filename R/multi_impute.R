@@ -306,7 +306,7 @@
 #' `lambda_mode`, ...) are ignored, with a message.
 #'
 #' @section Deprecated draw methods:
-#' `"conformal"` and `"mc_dropout"` will be removed in the next version. They make data sets for exploring
+#' `"conformal"` and `"mc_dropout"` will be removed in a later version. They make data sets for exploring
 #' predictions only; they do not condition on your analysis model and are not proper multiple imputations.
 #' `"conformal"` runs the model once and draws each gap from a Normal centred on the prediction with SD =
 #' conformal score / 1.96 (a heuristic). Numeric traits without a finite score use `se_latent`; with several
@@ -1039,7 +1039,7 @@ print.pigauto_mi <- function(x, ...) {
       "same input would use the older model of pigauto 0.13.0, because of ",
       paste(by, collapse = ", "), ". So these data sets come from another model than impute()'s fill.",
       if (trait_model == "older") " Here trait_model = \"older\" is not used.",
-      " The older model is deprecated and will be removed in the next version. Use the default, the ",
+      " The older model is deprecated and will be removed in a later version. Use the default, the ",
       "joint model, in both functions (leave ", if (one) "it" else "them", " out)."), call = NULL)))
   invisible()
 }

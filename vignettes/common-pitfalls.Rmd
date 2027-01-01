@@ -527,7 +527,7 @@ both[both$metric == "rmse",
 
 The error was 0.365 without and 0.364 with the network for mass, and 0.376 in both for wing length (lower is
 better). The network is not worth its time for these two
-traits. After version 0.15.0, `compare_network()` makes this comparison in one call.
+traits. From version 0.15.1 on, `compare_network()` makes this comparison in one call.
 
 If you expect the network to help (e.g., because one trait follows a curve in another, or in a
 covariate), check two things before you give up on it. First, a warning about a

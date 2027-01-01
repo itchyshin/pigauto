@@ -1,6 +1,6 @@
 #' Analysis-aware multiple imputation for narrow regression models
 #'
-#' \[Deprecated\] `multi_impute_analysis()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `multi_impute_analysis()` is deprecated and will be removed in a later version. Use
 #' [multi_impute()], which draws the gaps with the tree, then [with_imputations()] and [pool_mi()]. For data
 #' without a tree, use the packages \pkg{smcfcs} or \pkg{jomo} directly.
 #'

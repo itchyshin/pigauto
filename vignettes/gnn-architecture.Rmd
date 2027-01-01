@@ -326,7 +326,7 @@ prediction comes from the baseline.
 []{#run-and-check-your-own-data}[]{#turn-on-the-gnn}[]{#fit-the-default-model}[]{#network-settings}Our results cannot tell you what happens in your table. One call can:
 
 ```r
-compare_network(my_traits, tree)     # after version 0.15.0
+compare_network(my_traits, tree)     # from version 0.15.1 on
 ```
 
 It hides values that you measured, fills them with and without the network, and advises for each trait. If the network wins, turn it on with

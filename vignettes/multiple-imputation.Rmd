@@ -120,7 +120,7 @@ take the log of traits such as body mass yourself, or they can be filled with ne
 the mean slope was 0.50, and 93% to 98% of the 95% intervals held the true value. We tested one shape of curve. When the gaps in `x` depended on `y`, the slope became too steep (0.59) and only
 63% of the intervals held the true value, so do not use it there without a check on simulated data.
 
-After version 0.15.0, `multi_impute()` warns when it finds a curved relation between numeric traits (one row per species). The warning also appears
+From version 0.15.1 on, `multi_impute()` warns when it finds a curved relation between numeric traits (one row per species). The warning also appears
 after you have added the square. You then need to do nothing more.
 
 ::: {#pooling-validation}
@@ -403,7 +403,7 @@ the gap, as the table shows.
 |:--|:--|:--|
 | A regression coefficient | `std.error`, `conf.low` and `conf.high` from `pool_mi()` | Pooled standard error and confidence interval |
 | One missing measurement, from `multi_impute()` | `mi$se` and `mi$posterior$cell_interval` | Standard deviation of the draws, and their 95% interval |
-| One missing measurement, from `impute()` | `interval_lower` and `interval_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (in a few cases one width for all gaps of a trait; see `?impute`). `conformal_lower` and `conformal_upper` are old copies of them that will be removed in the next version |
+| One missing measurement, from `impute()` | `interval_lower` and `interval_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (in a few cases one width for all gaps of a trait; see `?impute`). `conformal_lower` and `conformal_upper` are old copies of them that will be removed in a later version |
 
 The last two describe a single missing value and do not enter the pooling. Do not divide
 `mi$se` by the square root of `m`: more data sets describe the same uncertainty more
@@ -640,7 +640,7 @@ warns that it cannot check where the fits came from, and pools them anyway. If y
 
 ### One incomplete predictor and no tree {#one-incomplete-predictor-and-no-phylogeny}
 
-`multi_impute_analysis()` is a separate route, deprecated and to be removed in the next version. It filled one
+`multi_impute_analysis()` is a separate route, deprecated and to be removed in a later version. It filled one
 continuous predictor for `lm`, logistic `glm` or `lmer` with one random intercept, without the tree. None of its results in our
 October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
 Use `multi_impute()`, which needs a tree, or for data with no tree a general package such as `smcfcs` or `jomo`.

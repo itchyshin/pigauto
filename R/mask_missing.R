@@ -1,6 +1,6 @@
 #' Create an observed/missing mask matrix
 #'
-#' \[Deprecated\] `mask_missing()` is deprecated and will be removed in the next version. Use `!is.na(X)`.
+#' \[Deprecated\] `mask_missing()` is deprecated and will be removed in a later version. Use `!is.na(X)`.
 #'
 #' Returns a logical matrix of the same dimensions as \code{X}. Here
 #' \code{TRUE} means the value in \code{X} is observed (non-missing), and

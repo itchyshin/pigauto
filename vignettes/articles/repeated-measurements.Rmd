@@ -17,7 +17,7 @@ under other conditions, and better for species you never measured. The [table ne
 out your case.
 
 *For tables with several rows per species. You need version 0.14.0 or later
-(`pak::pak("itchyshin/pigauto@v0.15.0")`), and the `lme4`
+(`pak::pak("itchyshin/pigauto@v0.15.1")`), and the `lme4`
 package. The code runs in under a minute. The neural network section is optional and
 needs one more download.*
 

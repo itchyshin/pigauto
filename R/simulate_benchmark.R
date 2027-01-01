@@ -1,6 +1,6 @@
 #' Run a simulation benchmark for pigauto
 #'
-#' \[Deprecated\] `simulate_benchmark()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `simulate_benchmark()` is deprecated and will be removed in a later version. Use
 #' [cross_validate()], with `gnn = TRUE` and `FALSE`, on your own data.
 #'
 #' Generates trait data under various evolutionary models, introduces
@@ -325,7 +325,7 @@ summary.pigauto_benchmark <- function(object, ...) {
 
 #' Plot a pigauto benchmark
 #'
-#' \strong{[Deprecated]} It plots the result of [simulate_benchmark()], and both will be removed in the next version. To
+#' \strong{[Deprecated]} It plots the result of [simulate_benchmark()], and both will be removed in a later version. To
 #' compare settings on your own data, use [cross_validate()].
 #'
 #' @param x pigauto_benchmark object.

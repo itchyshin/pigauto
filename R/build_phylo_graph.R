@@ -122,7 +122,7 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 
 #' Build a phylogenetic graph representation from a tree
 #'
-#' \[Deprecated\] `build_phylo_graph()` is deprecated and will be removed in the next version. Use
+#' \[Deprecated\] `build_phylo_graph()` is deprecated and will be removed in a later version. Use
 #' [fit_pigauto()] without `graph`, which builds what it needs.
 #'
 #' Computes a symmetric-normalised Gaussian kernel adjacency matrix and

@@ -13,7 +13,7 @@ package that way here, and say where to read or join the discussion. We describe
 is now, so we give no dates and promise no feature.
 
 *For anyone planning an analysis with pigauto. It describes version
-0.15.0, on 31 December 2026. Five minutes to read, nothing to run.*
+0.15.1, on 1 January 2027. Five minutes to read, nothing to run.*
 
 | Your task | Which list | Where to go |
 |:--|:--|:--|
@@ -46,8 +46,8 @@ only that, because accuracy depends on your data.
   species varies more than the rest ([how much](check-accuracy.html)).
 - Get a probability for each class of a yes/no trait or a category. In a test with birds, 80% to 88% of hidden diets and lifestyles were
   right with scattered gaps in all 9,993 species, and fewer in small tables ([how many to expect](check-accuracy.html#how-many-right)).
-- Check the predictions on your own data by hiding single values, whole species or whole
-  groups of relatives (see [Check your own predictions](check-accuracy.html)).
+- Check the predictions on your own data by hiding single values, whole species, whole
+  groups of relatives, or groups of rows that you name, such as one laboratory (see [Check your own predictions](check-accuracy.html)).
 - Plot where the gaps are, in four views (one of them ordered by the tree). We are still
   asking what other views would help
   ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
@@ -87,6 +87,7 @@ it cut the error by 21% to 58% when a trait followed a strong curve. It gained n
 straight or absent, and it takes longer, so it is off by default (see [the results and the limits](gnn-architecture.html#new-network-results)).
 
 When the network has weight, its fills can change with the random seed, so compare several seeds.
+`compare_network()` fills values that you measured with and without the network, and advises for each trait ([how to use it](use-the-network.html)).
 
 ### Pooled slopes when species differ in slope
 
@@ -148,7 +149,7 @@ linked issues.
    they got lost ([issue 318 on the website](https://github.com/itchyshin/pigauto/issues/318),
    [issue 320](https://github.com/itchyshin/pigauto/issues/320)).
 
-## Going in the next version {#deprecated}
+## Going in a later version {#deprecated}
 
 These old parts still work. From version 0.15.0 on, each one says once in a session what to use instead.
 
@@ -176,7 +177,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | A standard error for a single record when too few species have repeated rows | Use the prediction interval (see `?impute`) |
 | An interval from `impute()` for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities. For a composition, `multi_impute()` gives an interval for each missing part |
 | An Ornstein-Uhlenbeck model (pigauto fits Brownian motion with a tree signal for each trait) | [Rphylopars lets you choose the model](overview.html#other-packages) |
-| Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
+| Hiding groups that you define yourself, such as one laboratory, in `compare_network()` | `cross_validate()` can hide them ([how to](check-accuracy.html#hide-groups)). Run it twice with the same `seeds`, with `gnn = FALSE` and with `gnn = TRUE` |
 
 If one continuous predictor is the only column with gaps and you have no tree, use a general
 multiple-imputation package such as `smcfcs` or `jomo`. (`multi_impute_analysis()`, which did this here, is deprecated.)

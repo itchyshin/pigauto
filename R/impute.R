@@ -151,7 +151,7 @@
 #'   selects that model. `discrete_lambda = "estimate"` (default) gives these traits their own lambda (the
 #'   joint model always does). See [fit_baseline()].
 #' @param safety_floor,phylo_signal_gate,phylo_signal_threshold,phylo_signal_method \[Deprecated\] Leave
-#'   them out; they will be removed in the next version. `safety_floor = TRUE` lets the trait average take
+#'   them out; they will be removed in a later version. `safety_floor = TRUE` lets the trait average take
 #'   part in a fill (see "Safety floor"). `phylo_signal_gate = TRUE` (default `FALSE`) estimates Pagel's
 #'   lambda of each trait from the training cells, and after calibration gives traits below
 #'   `phylo_signal_threshold` (default `0.2`) to the mean (with `safety_floor = TRUE`) or to Brownian motion

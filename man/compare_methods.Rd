@@ -47,7 +47,7 @@ A \code{data.frame} with columns: \code{method}, \code{trait},
 \code{type}, \code{metric}, \code{value}, \code{n_test}, \code{rep}.
 }
 \description{
-[Deprecated] \code{compare_methods()} is deprecated and will be removed in the next version. Use
+[Deprecated] \code{compare_methods()} is deprecated and will be removed in a later version. Use
 \code{\link[=cross_validate]{cross_validate()}}, with \code{gnn = TRUE} and \code{FALSE} and the same \code{seeds}, so that both hide the same values.
 }
 \details{

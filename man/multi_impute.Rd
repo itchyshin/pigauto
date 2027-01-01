@@ -402,7 +402,7 @@ lengths that are negative, not finite or all zero. Other fitting arguments (\cod
 
 \section{Deprecated draw methods}{
 
-\code{"conformal"} and \code{"mc_dropout"} will be removed in the next version. They make data sets for exploring
+\code{"conformal"} and \code{"mc_dropout"} will be removed in a later version. They make data sets for exploring
 predictions only; they do not condition on your analysis model and are not proper multiple imputations.
 \code{"conformal"} runs the model once and draws each gap from a Normal centred on the prediction with SD =
 conformal score / 1.96 (a heuristic). Numeric traits without a finite score use \code{se_latent}; with several

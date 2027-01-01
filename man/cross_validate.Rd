@@ -79,7 +79,7 @@ these enter \code{coverage}. \code{interval_method} is the rule that
 made the bounds in that fold: \code{"conformal"}, \code{"se"} for
 value +/- 1.96 SE (on the log scale for a logged trait), or \code{"conformal_se"}
 for a trait that the neural network helps to fill (see \code{\link{fit_pigauto}}).}
-\item{conformal_coverage}{An old copy of \code{interval_coverage} that goes in the next version.}
+\item{conformal_coverage}{An old copy of \code{interval_coverage} that goes in a later version.}
 \item{coverage_summary}{Data.frame with one row per trait and interval
 method. With \code{interval_method = "se"} a trait can have both,
 because each fold decides for itself whether the SE rule applies. In

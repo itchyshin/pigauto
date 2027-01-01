@@ -49,7 +49,7 @@ builds a graph only when a part of the fit reads it.}
 }
 }
 \description{
-[Deprecated] \code{build_phylo_graph()} is deprecated and will be removed in the next version. Use
+[Deprecated] \code{build_phylo_graph()} is deprecated and will be removed in a later version. Use
 \code{\link[=fit_pigauto]{fit_pigauto()}} without \code{graph}, which builds what it needs.
 }
 \details{

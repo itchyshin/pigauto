@@ -57,7 +57,7 @@
 #'     \item{interval_lower, interval_upper}{95% limits on the original scale (see "Intervals"). Ordinal limits
 #'       are rounded zero-based class numbers (add 1 for the position among the levels). Counts are never below
 #'       0. `NA` where neither an SE nor a conformal score exists; both `NULL` when no trait has limits.
-#'       `conformal_lower` and `conformal_upper` are old copies that go in the next version.}
+#'       `conformal_lower` and `conformal_upper` are old copies that go in a later version.}
 #'     \item{interval_method}{Rule per trait: `"se"` (each gap its own), `"conformal_se"` (SE times a conformal
 #'       factor, for a trait the network helps to fill), `"conformal"` (one width), `"mixed"` or `NA`.}
 #'     \item{beyond_range}{With `gnn = TRUE`, per trait: `NA` measured, 0 the other values of the row are within

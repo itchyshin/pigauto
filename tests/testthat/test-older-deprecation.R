@@ -35,7 +35,7 @@ test_that("trait_model = \"older\" warns once in a session", {
   r <- deprecations(impute(g$d, g$tree, trait_model = "older", seed = 1, verbose = FALSE))
   expect_length(r$w, 1L)
   expect_match(r$w, "trait_model = \"older\"", fixed = TRUE)
-  expect_match(r$w, "removed in the next version")
+  expect_match(r$w, "removed in a later version")
   r <- deprecations(impute(g$d, g$tree, trait_model = "older", seed = 1, verbose = FALSE))
   expect_length(r$w, 0L)
 })

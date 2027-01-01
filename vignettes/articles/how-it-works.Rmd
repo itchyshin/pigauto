@@ -16,8 +16,8 @@ give it and the table it gives back. Part 1 runs each step by itself on the bund
 in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
-it. The code runs in seconds and does not need Torch. The page describes version 0.15.0
-(`pak::pak("itchyshin/pigauto@v0.15.0")`); the joint model that it shows needs version 0.14.0 or later. We built
+it. The code runs in seconds and does not need Torch. The page describes version 0.15.1
+(`pak::pak("itchyshin/pigauto@v0.15.1")`); the joint model that it shows needs version 0.14.0 or later. We built
 the page with version `r as.character(utils::packageVersion("pigauto"))`, so your numbers may
 differ.*
 
@@ -607,7 +607,7 @@ also uses the older method when the joint model cannot be fitted.
 ## Older versions {#older-versions}
 
 `trait_model = "older"` uses the [older method](#older-method) for every trait, as version 0.13.0 did. It is deprecated, like
-`network = "legacy"`, and both will be removed in the next version. Their equations are in the
+`network = "legacy"`, and both will be removed in a later version. Their equations are in the
 [0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 
 ## Where to go next

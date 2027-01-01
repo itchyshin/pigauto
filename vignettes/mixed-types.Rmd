@@ -363,12 +363,12 @@ for example, one row per species, and only continuous, count and proportion trai
 yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
 slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
 several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-The `"mc_dropout"` and `"conformal"` draws are deprecated and will be removed in the next version. The
+The `"mc_dropout"` and `"conformal"` draws are deprecated and will be removed in a later version. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ## Older versions {#experimental-analysis-aware-multiple-imputation}
 
-`multi_impute_analysis()` is deprecated and will be removed in the next version. It filled one continuous
+`multi_impute_analysis()` is deprecated and will be removed in a later version. It filled one continuous
 predictor for a regression that you named, without the tree. Use `multi_impute()`, which needs a tree.
 For data with no tree, use a general multiple-imputation package such as `smcfcs` or `jomo` directly.
 The [function's reference page](../reference/multi_impute_analysis.html) still describes it.
