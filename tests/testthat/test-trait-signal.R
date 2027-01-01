@@ -6,7 +6,7 @@ test_that("trait signal agrees with separate fits on each observed tip set", {
                   row.names = tree$tip.label)
   x$area[1:3] <- NA
   x$herb[5:9] <- NA
-  out <- trait_signal(x[100:1, ], tree, log_transform = TRUE)
+  out <- trait_signal(x[100:1, ], tree, log_transform = TRUE, classes = "alpha")
   expect_equal(out$n_obs, c(97, 95))
   expect_equal(out$parameter, c("lambda", "alpha"))
   expect_equal(out$scale, c("log", "binary"))
@@ -19,7 +19,7 @@ test_that("trait signal agrees with separate fits on each observed tip set", {
     method = "logistic_MPLE"))
   expect_equal(out$estimate, unname(c(continuous$optpar, binary$alpha)), tolerance = 1e-6)
   expect_equal(trait_signal(transform(x, herb = herb == "1"), tree,
-                            log_transform = TRUE)$estimate, out$estimate)
+                            log_transform = TRUE, classes = "alpha")$estimate, out$estimate)
 })
 
 test_that("trait signal reports sparse and constant traits without fabricating estimates", {
@@ -106,4 +106,48 @@ test_that("trait signal takes the trees and tables that impute() takes (#419)", 
   expect_equal(out, signal(x, tree))
   zero$edge.length[1] <- -1
   expect_error(signal(x, zero), "negative branch lengths")
+})
+
+test_that("lambda of classes is that of the unseen trait, and factors of any kind work (#419)", {
+  skip_if_not_installed("phylolm")
+  set.seed(5)
+  tree <- ape::rtree(600)
+  V <- ape::vcv(tree); V <- V / mean(diag(V))
+  z <- drop(sqrt(0.7) * t(chol(V)) %*% rnorm(600) + sqrt(0.3) * rnorm(600))
+  form <- cut(z, c(-Inf, -0.4, 0.8, Inf), c("herb", "mixed", "woody"))
+  form[1:4] <- NA
+  x <- data.frame(form = factor(form, levels = c("herb", "mixed", "woody", "unused")), z = z, row.names = tree$tip.label)
+  signal <- function(x, ...) suppressWarnings(suppressMessages(trait_signal(x, tree, ...)))
+  one <- function(v, ...) signal(data.frame(v = v, row.names = tree$tip.label), ...)$estimate
+  out <- signal(x)
+  expect_equal(out$trait, c("form = herb", "form = mixed", "form = woody", "z"))
+  expect_equal(out$parameter, rep("lambda", 4))
+  expect_equal(out$n_obs, c(596, 596, 596, 600))
+  expect_equal(out$estimate[1:3], c(one(form == "herb"), one(form == "mixed"), one(form == "woody")))
+  by_order <- signal(transform(x, form = factor(form, ordered = TRUE)))
+  expect_equal(by_order$trait, c("form", "z"))
+  expect_equal(by_order$scale, c("ordinal", "original"))
+  # Close to the lambda of the unseen trait itself. (Cuts taken from the frequencies give less.)
+  expect_lt(abs(by_order$estimate[1] - by_order$estimate[2]), 0.15)
+  expect_lt(abs(one(z > 0) - by_order$estimate[2]), 0.2)
+  expect_lt(max(one(sample(form))), 0.15)
+  # The order of rows, and turning the classes round, do not matter.
+  expect_equal(signal(transform(x, form = factor(form, ordered = TRUE))[600:1, ])$estimate, by_order$estimate, tolerance = 1e-4)
+  expect_equal(one(factor(form, c("woody", "mixed", "herb"), ordered = TRUE)), by_order$estimate[1], tolerance = 0.02)
+  # Declared types do the same, also for text and number codes.
+  expect_equal(signal(transform(x, form = as.character(form)), trait_types = c(form = "categorical")), out)
+  expect_equal(signal(transform(x, form = factor(form, ordered = TRUE)), trait_types = c(form = "categorical")), out)
+  expect_equal(signal(transform(x, form = as.integer(form)), trait_types = c(form = "ordinal")), by_order)
+  expect_error(signal(transform(x, form = as.character(form)), trait_types = c(form = "ordinal")), "ordered factor")
+  two <- factor(ifelse(z > 0, "b", "a"))
+  expect_equal(one(factor(two, ordered = TRUE)), one(two))
+  # A class with a handful of species says nothing.
+  few <- signal(data.frame(v = seq_len(600) <= 9, row.names = tree$tip.label))
+  expect_equal(few$status, "rare_class")
+  expect_true(is.na(few$estimate))
+  # The old measure is still there.
+  old <- signal(transform(x["form"], form = factor(form, ordered = TRUE)), classes = "alpha")
+  expect_equal(old$trait, c("form >= mixed", "form >= woody"))
+  expect_equal(old$parameter, c("alpha", "alpha"))
+  expect_equal(old$estimate, c(one(form != "herb", classes = "alpha"), one(form == "woody", classes = "alpha")))
 })

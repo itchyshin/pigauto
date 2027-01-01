@@ -8,7 +8,7 @@ test_that("wrong settings and trees are named in the message, without a warning 
   expect_no_warning(expect_error(fit_baseline(preprocess_traits(d, tree), other), "not in `tree`"))
   d$o <- factor(rep(c("low", "high"), 6), ordered = TRUE)
   skip_if_not_installed("phylolm")
-  expect_error(trait_signal(d["o"], tree), "ordered = FALSE", fixed = TRUE)
+  expect_equal(trait_signal(d["o"], tree)$status, "too_few_tips")   # (an ordered factor is taken too, #419)
 })
 
 test_that("make_missing_splits() names a wrong fraction or driver column", {

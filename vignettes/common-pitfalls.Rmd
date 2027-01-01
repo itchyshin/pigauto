@@ -256,9 +256,8 @@ trait_signal(bird_mass, tree300)
 The `estimate` for body mass is 0.998 (check that `status` is `ok`). For a
 continuous trait this is Pagel's lambda: near 0, relatives are no more alike than
 any two species, and at 1 they are as alike as the tree predicts under Brownian
-motion (a random walk along the branches). Binary traits get a different measure, alpha,
-which is read the other way round (see the
-[`trait_signal()` reference](../reference/trait_signal.html)).
+motion (a random walk along the branches). Yes/no traits and classes get the same measure. See
+[How much phylogenetic signal do your traits have?](phylogenetic-signal.html).
 
 ### Measure the prediction error itself {#fix-measure-the-prediction-error-itself}
 

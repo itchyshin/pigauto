@@ -107,3 +107,26 @@ test_that("with several rows per species the widening reaches the SE of each row
   # and draws around the fills do not use it
   expect_equal(predict(r$fit, n_imputations = 1L)$se, r$prediction$se)
 })
+
+test_that("a group that varies more gets wider intervals, and no table without one (#422)", {
+  # Sums over relatives against the distance matrix.
+  withr::local_seed(8)
+  tree <- ape::rtree(40)
+  top <- .tree2_topology(tree)
+  X <- matrix(rexp(80), 40)
+  D <- ape::cophenetic.phylo(tree)[tree$tip.label, tree$tip.label]
+  W <- exp(-D / 0.7); diag(W) <- 0
+  expect_equal(.relatives_sum(top, X, 0.7 * sum(top$edge_length) / sum(tree$edge.length)), unname(W %*% X), tolerance = 1e-6)
+
+  tree <- ape::rcoal(600); top <- .tree2_topology(tree)
+  parts <- ape::prop.part(tree); size <- lengths(parts)
+  group <- parts[[which.min(abs(size - 120))]]
+  z <- rnorm(600)^2; at <- seq(1, 600, 2)
+  expect_lt(mean(.clade_spread(top, at, z[at])), 1.1)
+  big <- z; big[group] <- 4 * big[group]
+  f <- .clade_spread(top, at, big[at])
+  expect_gt(mean(f[group]), 2)
+  expect_lt(mean(f[-group]), 1.3)
+  expect_true(all(f >= 1))
+  expect_identical(.clade_spread(top, 1:19, big[1:19]), rep(1, 600))   # too few to tell
+})

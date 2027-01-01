@@ -328,6 +328,7 @@ trait_signal	traits	<required>
 trait_signal	tree	<required>
 trait_signal	trait_types	NULL
 trait_signal	log_transform	TRUE
+trait_signal	classes	c("lambda", "alpha")
 with_imputations	mi	<required>
 with_imputations	.f	<required>
 with_imputations	...	<required>

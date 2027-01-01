@@ -364,8 +364,8 @@ one cell, so it says nothing about a mean, a slope or the table as a whole.
 For numeric traits, `se` is the standard deviation that the baseline model (without the network) gives to the cell.
 By default the 95% interval of a gap is the filled value plus or minus 1.96 standard errors (on the log scale for a
 logged trait). With `gnn = TRUE` and one row per species, a trait to which the network gives weight uses, in place of 1.96,
-one factor for the trait that comes from errors on values left out. Groups of species are assumed to evolve at the same rate, so a group that varies more than the rest
-gets intervals that are too narrow (see [Check your own predictions](check-accuracy.html)). For a count with many
+one factor for the trait that comes from errors on values left out. The model assumes that all groups of species evolve at the same rate. Standard errors are
+widened in a group that varies more, if enough of its species are measured (see [Check your own predictions](check-accuracy.html)). For a count with many
 zeros (`zi_count`), the interval describes the count given that it is not zero, and the chance of a non-zero count is
 in `result$prediction$probabilities`.
 
