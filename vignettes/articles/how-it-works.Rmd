@@ -17,9 +17,8 @@ in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
 it. The code runs in seconds and does not need Torch. The page describes version 0.15.1
-(`pak::pak("itchyshin/pigauto@v0.15.1")`); the joint model that it shows needs version 0.14.0 or later. We built
-the page with version `r as.character(utils::packageVersion("pigauto"))`, so your numbers may
-differ.*
+(`pak::pak("itchyshin/pigauto@v0.15.1")`). We built it with version `r as.character(utils::packageVersion("pigauto"))`, so your numbers may
+differ. Changes between versions are in the [changelog](../news/index.html).*
 
 Three words keep the same meaning here. A **measured** value is in your table, a **hidden**
 value is a measured one that is set aside on purpose, and a **predicted** value is what
@@ -53,10 +52,9 @@ of each trait and how to turn its columns back into the original units. If your 
 
 ### Creating splits
 
-To choose its settings, and to see how wrong it is, pigauto needs some measured values
-that are held back, so `make_missing_splits()` hides 20% of the measured values. About a
-quarter of these hidden values become validation cells, which pigauto uses for its settings and
-intervals, and the rest are test cells, which we keep for scoring. Traits with
+To see how wrong it is, pigauto needs some measured values that are held back, so `make_missing_splits()` hides 20% of the measured values. About a
+quarter of these hidden values are validation cells, and the rest are test cells, which we keep for scoring. A default run sets nothing from the
+validation cells. They matter with `gnn = TRUE`, with `calibrate_probabilities = TRUE`, and for a trait that gets one interval width for all its gaps. Traits with
 several latent columns are hidden as a whole. The hidden cells are drawn at random from all measured cells of the table, not
 separately for each trait, so a trait with many measured values loses more of them. The *split* is this division of the measured
 values into training, validation and test cells.
@@ -135,7 +133,7 @@ joint model: the four traits were modelled together. [Part 2](#the-phylogenetic-
 gives its equations.
 
 The model also estimates how strongly each trait follows the tree, using Pagel's
-lambda (one for each trait). Near 0, relatives do not resemble each other, whereas at 1 they do as
+lambda, one for each column of the joint model (a number has one column, an unordered trait with $K$ classes has $K - 1$, and a count with many zeros has two). Near 0, relatives do not resemble each other, whereas at 1 they do as
 much as expected under Brownian motion (a random walk along the branches).
 
 ### Fit the full model {#fitting}
@@ -146,15 +144,16 @@ We now fit the whole model with the same splits.
 fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
 
-By default the 95% prediction intervals (ranges meant to hold the true value 95 times in 100) come from
-standard errors.
+The 95% prediction intervals (ranges meant to hold the true value 95 times in 100) come from
+standard errors by default.
 
 This fit uses only the baseline. What if we also want the neural network (GNN)? We add
 `gnn = TRUE`. The network then predicts what to add to the baseline, and pigauto uses values that the network
 did not see to decide how much weight that addition gets for each trait (this weight is
 called the gate). A gate of 0 is a normal outcome, and it leaves the baseline
-prediction as it is. That baseline is the joint model above. The network needs
-Torch, and [the neural network page](gnn-architecture.html) helps you decide whether to turn it on.
+prediction as it is. That baseline is the joint model above. The network needs Torch.
+To decide whether to turn it on, use `compare_network()`: it fills hidden values of your own table with and without the network, and advises for each trait
+(see [Use the neural network on your own data](use-the-network.html)).
 
 ### Turn predictions back into your units {#prediction-and-decoding}
 
@@ -165,9 +164,9 @@ pred <- predict(fit)
 knitr::kable(head(pred$imputed, 3), digits = 1)
 ```
 
-The table has an entry for every cell, not only for gaps. These three birds were measured, so with one row per species
-you simply get your measurements back. To fill gaps, use `completed_data()` on an `impute()` result,
-which always keeps your measurements.
+The table has an entry for every cell, not only for gaps. These three birds were measured, so without the network, and with one row per species,
+you simply get your measurements back. With the network, `predict()` can give a different number for a measured value. To fill gaps, use
+`completed_data()` on an `impute()` result, which always keeps your measurements.
 
 ### Evaluation
 
@@ -184,12 +183,20 @@ knitr::kable(main[c("trait", "type", "metric", "value", "n_test")], digits = 2,
 
 ```{r score-text, include = FALSE}
 value_of <- function(trait, metric) main$value[main$trait == trait & main$metric == metric]
+# the error of predicting the mean of the training values, on the same test cells
+mean_error <- function(column) {
+  p <- ncol(pd$X_scaled); n <- nrow(pd$X_scaled); k <- match(column, colnames(pd$X_scaled))
+  hidden <- c(spl$val_idx, spl$test_idx); own <- function(i) i[(i - 1L) %/% n + 1L == k]
+  y <- pd$X_scaled[, k]; train <- y; train[(own(hidden) - 1L) %% n + 1L] <- NA
+  sqrt(mean((y[(own(spl$test_idx) - 1L) %% n + 1L] - mean(train, na.rm = TRUE))^2, na.rm = TRUE))
+}
 ```
 
 Body mass has an RMSE (root mean squared error, lower is better) of
 `r round(value_of("Mass", "rmse"), 2)`, and migration, with
 `r round(value_of("Migration", "rmse"), 2)`, is much harder to predict. The scale is standardised
-(logged first for mass and wing length), so 1 is about what you get by predicting the mean.
+(logged first for mass and wing length), so 1 is about the error of predicting the mean, averaged over many splits. On these test cells that
+error is `r round(mean_error("Mass"), 2)` for mass and `r round(mean_error("Migration"), 2)` for migration.
 
 For trophic level we use accuracy (the share of correct classes, higher is better). pigauto got
 `r round(100 * value_of("Trophic.Level", "accuracy"))`% of the hidden trophic levels right. For comparison,
@@ -199,8 +206,8 @@ For trophic level we use accuracy (the share of correct classes, higher is bette
 Check the number of test cells before you trust a score. With `r min(main$n_test)` to `r max(main$n_test)` cells per
 trait and one split, these are rough.
 
-Zero-inflated counts are scored in counts, and compositions get an Aitchison distance (lower is better). To include the
-validation cells and more metrics, use `evaluate_imputation(predict(fit, evaluation = TRUE), pd$X_scaled, spl)`. Do not
+Zero-inflated counts are scored in counts, and compositions get an Aitchison distance (lower is better). To score the
+validation cells as well, use `evaluate_imputation(predict(fit, evaluation = TRUE), pd$X_scaled, spl)`, which gives fewer scores. Do not
 score a plain `predict(fit)`, because that prediction uses the test cells.
 
 ### Save a fit and load it again {#save-and-load}
@@ -229,7 +236,7 @@ We give each equation first and then say in words what it does.
 
 ### Symbols
 
-Each symbol has one meaning on this page. Those we need only once are explained where they appear.
+The table lists the main symbols. A few letters are used again later, and we define them there.
 
 | Symbol | Meaning |
 |:--|:--|
@@ -256,7 +263,7 @@ model uses $K - 1$ of them).
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
-2. `build_phylo_graph()` (called for you; calling it yourself is deprecated) describes the tree in three ways: `coords`
+2. `build_phylo_graph()` describes the tree in three ways: `coords`
    (one row per species, with features that summarise broad and fine groupings of
    species), `adj` ($S \times S$, stronger links between closer relatives), and
    `D_sq` (squared distances). These tables of all pairs of species are made only when
@@ -265,10 +272,11 @@ model uses $K - 1$ of them).
 3. `fit_baseline()` returns the baseline prediction `mu` and its model standard
    deviation `se`.
 4. `fit_pigauto()` trains the network when `gnn = TRUE`.
-5. `calibrate_gates()`, an internal function, chooses the weights from the values set aside.
+5. `calibrate_gates()`, an internal function, chooses the weight of the network from measured values that the predicting network did not see.
 6. `predict()` combines the parts and returns to the original scale.
 
-`impute()` runs these for you. Step 4 happens only with `gnn = TRUE`.
+`impute()` runs these for you. Step 4 happens only with `gnn = TRUE`, and step 2 only when the network or an older method needs it. Without the
+network, step 5 puts all the weight on the baseline.
 
 ### The phylogenetic baseline
 
@@ -298,7 +306,8 @@ How each type of trait enters:
 
 | Trait type | Columns of the model |
 |---|---|
-| Continuous, count, proportion | The value itself, after log(1 + x) (count) or logit (proportion), standardised |
+| Continuous | Its natural logarithm when all measured values are above 0 (the default, `log_transform = TRUE`), otherwise the value itself. Then standardised |
+| Count, proportion | log(1 + x) for a count, logit for a proportion. Then standardised |
 | Yes/no | A liability $\eta$ with a cut at 0: the class is "yes" when $\eta$ is above it |
 | Ordered classes | A liability with cuts taken from how common the classes are |
 | Unordered, $K$ classes | $K - 1$ liabilities, each with a cut at 0, for $K - 1$ steps: the commonest class or not; if not, the second or not; and so on |
@@ -306,15 +315,34 @@ How each type of trait enters:
 | Composition of $K$ parts | $K - 1$ columns of log-ratios |
 
 The total variance of a liability is fixed at 1. A liability is never measured: only the interval that holds it
-is known. pigauto handles this with an approximation (expectation propagation: each class is replaced by a normal
-value with the same mean and variance, and this is repeated until it stops changing).
+is known. pigauto handles this with an approximation called expectation propagation. Each measured class is replaced by a normal value, chosen so
+that, together with what the rest of the data say, it gives the same mean and variance as the class itself would. This is repeated until the normal
+values stop changing.
 
-The covariances are fitted by restricted maximum likelihood (REML), with average information (AI-REML;
-Gilmour et al., 1995) and a few [weak priors](#weak-priors). The search walks along the tree and never builds a
-table of all pairs of species. There are no chained equations (one regression for each trait, repeated in
-turn). A gap is then filled with its expected value given everything measured: the other traits of the species,
-the covariates and the relatives. The fit also gives its standard error, which includes a part for not knowing the
-covariances exactly.
+The covariances are fitted by restricted maximum likelihood (REML) with a few [weak priors](#weak-priors). The search walks along the tree, which
+gives the likelihood and its exact slopes, and never builds a table of all pairs of species. How it takes its steps depends on the table. All ways
+look for the same best fit:
+
+| Table | Search |
+|:--|:--|
+| One row per species, one or two number columns (a numeric covariate kept as a column counts) | Quasi-Newton search, then Newton steps with the curvature from differences of the slopes |
+| One row per species, three or more columns, or a class trait | Newton steps with the average information (AI-REML; Gilmour et al., 1995), with a quasi-Newton search where these fail |
+| Several rows per species, numbers | Average information (AI-REML). Large tables, with many traits or species, are searched mainly by a quasi-Newton method |
+| Several rows per species, with a class trait or `row_group` | Quasi-Newton search |
+
+There are no chained equations (one regression for each trait, repeated in turn).
+
+A gap in a number trait is then filled with its expected value on the latent scale, given everything measured: the other traits of the species, the
+covariates and the relatives. Back in your units, a logged trait gets the median, not the mean. A class gap gets a probability for each class, and a
+class.
+
+The fit also gives a standard error, which includes a part for not knowing the covariances exactly.
+
+[]{#wider-standard-errors}**Wider standard errors where the model errs more.** For number traits with one row per species, `impute()` takes one more step. It hides measured values in the
+same pattern as your gaps, predicts them, and compares the squared errors with what the model expects. Where the errors are larger, for species like those
+with gaps, it multiplies the standard errors of the gaps by a factor. The factor also replaces 1.96 by a slightly larger *t* quantile, so it is a little above 1 even when the
+model is right. It is never below 1, small penalties pull it towards 1, and the filled values do not change. The draws of `multi_impute()` are not
+widened, and the default model for several rows per species has no such step.
 
 A trait with one class only, a trait with too few measured values, and a composition with too few complete rows
 are not in this model. pigauto fills them by the [older method](#older-method), and says so.
@@ -352,7 +380,8 @@ slopes on the tree part of a covariate (e.g., whole lineages from warm places ha
 $\mathbf{B}_E$ the slopes on the rest (e.g., one species lives in a warmer place than its relatives). Only the sum
 $\mathbf{a}_i + \mathbf{e}_i$ is measured. The covariate values of the relatives tell the model how much of it
 belongs to each part. If the two slopes are equal, this is an ordinary regression whose errors partly follow the tree.
-A covariate in the mean has the same slope on both parts.
+A covariate in the mean has the same slope on both parts. Factors and two-valued covariates also shift the means of both $\mathbf{y}_i$ and
+$\mathbf{x}_i$, each column with its own slopes.
 
 **Several rows per species.** Every covariate enters as a fixed effect,
 split in two: the mean of the species, and how far a row is from that mean. For trait $k$ in row $j$ of
@@ -371,8 +400,14 @@ and $\boldsymbol{\beta}_{W,k}$ the slopes within species. The species effect has
 ($\mathrm{vec}(\mathbf{a}) \sim \mathrm{Normal}(\mathbf{0}, \boldsymbol{\Sigma}_P \otimes \mathbf{R})$) and a
 part that does not follow the tree ($\mathbf{s}_i \sim \mathrm{Normal}(\mathbf{0}, \boldsymbol{\Sigma}_S)$). The
 rest of the row is $\mathbf{e}_{ij} \sim \mathrm{Normal}(\mathbf{0}, \mathbf{W})$, so a gap also learns from the
-other traits measured in the same row. A filled value is the mean over draws of the covariances, and its
-standard error includes their spread. `species_slopes` adds $b_{ik} z_{ij}$, where $z_{ij}$ is the chosen covariate
+other traits measured in the same row.
+
+For numbers and compositions, the covariances are first fitted by REML. They are then drawn from the same likelihood with the
+[priors of the draws](#weak-priors): weighted draws around the fit with up to 12 parameters, and Hamiltonian Monte Carlo steps with more. A filled value is the
+mean over 200 or 40 of these draws (20 above 5,000 rows). Its standard error is the larger of the one at the best fit and the one over the draws,
+which includes their spread.
+
+`species_slopes` adds $b_{ik} z_{ij}$, where $z_{ij}$ is the chosen covariate
 (by default its distance from the species mean) and $b_{ik}$ a slope of the species, again with a tree part and
 another part. `row_group` adds an effect for each group of rows, such as a study
 ([repeated measurements](repeated-measurements.html#species-slopes)). A trait with one value per species (e.g., a
@@ -386,8 +421,10 @@ steps of the table above. A count with many zeros has a yes/no column for "not z
 count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution fitted around
 the best fit, with expectation propagation for the classes, and the latent values from Gibbs sampling. (`multi_impute()`
 then moves the covariances with short chains. In our tests this changed the fills by only 0.03 standard errors, so
-`impute()` leaves it out.) Class traits cannot be used with `species_slopes` or `row_group`. The model for
-several rows per species takes at most 24 trait columns, or 12 with `species_slopes`. With more than 24, `impute()` warns and fits a simpler model to the species means. A class that never differs
+`impute()` leaves it out.) Class traits and
+compositions cannot be used with `species_slopes` or `row_group`, and both arguments need `gnn = FALSE`. The model for
+several rows per species takes at most 24 trait columns, or 12 with `species_slopes`. With more than 24, `impute()` warns and fits a simpler model to the species means. With
+`species_slopes` or `row_group`, and in `multi_impute()`, pigauto stops with an error instead. A class that never differs
 within a species is used once per species (with at least 20 species with two or more measured rows).
 
 With `gnn = TRUE`, several rows per species and a class trait or a count with many zeros, the model under the
@@ -423,21 +460,27 @@ columns in the model, so some priors apply.
 | Total correlation, two columns | Fisher z of the correlation | No extreme values | Weak: normal, mean 0, SD 1 |
 | Total correlation, three or more | Fisher z of each pair | Learn from the other pairs | Centre and spread learned from the data |
 | Tree minus non-tree correlation | Difference of the two Fisher z | Alike, unless the data say otherwise | Normal, mean 0, SD 0.5 with two columns, learned with more |
-| Many traits | Both correlation matrices, four or more traits | Chance is not structure | Grows with the number of traits $K$: $(K - 3)/4$ |
-| Covariate effects | Each effect | Keep effects of related covariates apart | Weak: normal, mean 0, SD 2.5 trait SDs |
+| Many traits | Both correlation matrices, $T$ of four or more | Chance is not structure | Takes $\frac{T - 3}{4}$ times the sum of the logs of the diagonal of the inverse matrix from the log-likelihood, for each of the two |
+| Covariate effects | Each effect in the mean | Keep effects of related covariates apart | Weak: normal, mean 0, SD 2.5 trait SDs, for one SD of a covariate or the change between two values or levels |
 
-Means have a flat prior, and the total variance of a trait has no penalty.
+$T$ counts one for each numeric, yes/no or ordered trait, each count with many zeros, each composition and each numeric covariate kept as a column, and $K - 1$
+for an unordered trait with $K$ classes. Pairs of columns from the same composition have no prior on their correlations. A numeric covariate
+kept as a column has no prior on its slopes, which come from the covariances. Means have a flat prior, and the total variance of a trait has no penalty.
+With several rows per species, the species-value model also counts 0.3 of a row without correlation when it estimates how traits go together within a row.
 
 **`multi_impute()` uses weaker priors for correlations.** Its completed data sets must show how unsure the model is. A
 prior that is too sure makes the intervals too narrow. So each total correlation has the prior of a pair (normal, SD 1), also with many traits.
-With two traits of one column each (numbers, yes/no or ordered traits), the difference between the tree and the non-tree correlation has SD 2, not 0.5. With 0.5, used before, the
-95% intervals of a correlation held the true value too rarely when one trait hardly followed the tree and the other followed it
-fully. With three or more traits the wider SD gave no better intervals, so there this difference keeps the prior of the fit. One prior is stronger here than in the fit: with three or four traits the penalty for many traits is 0.5 (0 and 0.25 in the fit), which keeps the correlation matrices away from singular ones. The draws also have a standard reference prior on each covariance
+When the model has only two columns, the difference between the tree and the non-tree correlation has SD 2, not 0.5. This covers two traits
+(numbers, yes/no or ordered), one such trait with one numeric covariate kept as a column, and one unordered trait with three classes. A count with many zeros
+alone keeps 0.5. With an SD of 0.5, the 95% intervals of a correlation held the true value too rarely when one trait hardly followed the tree and the other followed it
+fully. With three or more traits the wider SD gave no better intervals, so there this difference keeps the prior of the fit. One prior is stronger here than in the fit: when $T$ is three or four the penalty for many traits is 0.5 (0 and 0.25 in the fit), which keeps the correlation matrices away from singular ones. The draws also have a standard reference prior on each covariance
 matrix, and, with one numeric trait, a weak prior on the tree share. `draws_method = "posterior"` is another method with its own priors; see
 `?multi_impute`.
 
-**Several rows per species.** For numbers and compositions, the fit has a weak normal prior on the effects of covariates: SD 2.5
-times that of the trait, for a covariate with SD 1. With more than four covariate columns the SD of each is smaller, so that all of them together are as weak a guess as a few. The fit adds a
+**Several rows per species.** The fit has a weak normal prior on the effects of covariates. A covariate that varies within species has two
+columns: the species mean and the distance from it. For one SD of a column, the prior SD of its effect is 2.5 times that of the trait (for a class, 2.5 on
+the latent scale). With $c$ columns, more than four, it is divided by $\sqrt{c - 3}$, so that all of them together are as weak a guess as a few. The levels of a factor count as one fewer than
+there are. The fit adds a
 prior on the scatter of rows (half-normal, SD 2.5 times that of the trait) only for a trait with fewer than 10 rows
 beyond the first of each species. The draws of the covariances have that half-normal prior on every standard
 deviation, and a standard normal prior on each partial correlation (on the Fisher z scale). With a class trait
@@ -447,8 +490,8 @@ ordered trait have a standard normal prior on their logs.
 **Others do this too.** Animal breeders add mild penalties to REML to estimate genetic
 covariances between several traits (Meyer 2016). The R package `blme` puts a weak prior on the covariances of random effects by default, to keep them off the edge
 (Chung et al. 2013, 2015). `mvgls()` in `mvMORPH` penalises the covariance of the traits by default (Clavel et al. 2019).
-[`glmmTMB`](https://glmmtmb.github.io/glmmTMB/articles/priors.html), `drmTMB` and `gllvmTMB` offer priors, but use none
-unless you ask.
+[`glmmTMB`](https://glmmtmb.github.io/glmmTMB/articles/priors.html) and `drmTMB` offer priors, but use none unless you ask. `gllvmTMB` uses none in most fits. By default it adds a
+penalty on the loadings when its check flags a latent variable model and it fits that model again, and it says so.
 
 ### The optional neural network
 
@@ -476,37 +519,42 @@ measured, and the covariates. The value being predicted is always hidden from it
 4. It tests what all columns share, for a cause that shows a little in each.
 
 A column that passes one of these tests is read. If none does, all are read when there are at most eight. Otherwise the trait gets no network.
+Each of the five networks (see below) makes this choice for itself, from the values it trains on. With fewer than 20 of them it is left out.
 
 **What is inside.** Each network has two hidden layers of 64 units (`hidden_dim`) and trains for 500 steps (`epochs`).
 With several rows per species a graph layer follows: a transformer block in which each species attends to the others, more to close relatives (`n_gnn_layers`).
 With one row per species there is none, unless you ask for it with `n_gnn_layers = 1`. Then one network reads all columns for all traits, and the fit takes longer.
 
-Five networks are trained, each without one fifth
-of the measured values, on baselines fitted without those values. What they add to the baseline is averaged:
+The measured values are split into five parts, and each of five networks is trained without one part. With one row per species, each trait has five small networks of its own.
+The baseline at each value comes from a fit without that value's own part. Validation values can be read as
+inputs, but the networks are never trained to predict them. What the networks add to the baseline is averaged:
 
 $$
 \delta_{ik} = \mu_{ik} + \mathrm{clip}\Bigl\{\frac{1}{5}\sum_{f=1}^{5} g_{fk}(\text{row}_i)\Bigr\}.
 $$
 
-Here $g_{fk}$ is the addition of network $f$ for column $k$, and "clip" keeps it within 1.5 times the largest
-move seen at values that the network did not train on. Gaps whose other traits or covariates lie outside the
+Here $g_{fk}$ is the addition of network $f$ for column $k$, and "clip" keeps an upward addition within 1.5 times
+the largest upward one, and a downward addition within 1.5 times the largest downward one, seen at values that the predicting network did not train on. With several rows per species, $g$ also uses
+other species, through the graph layer. Gaps whose other traits or covariates lie outside the
 measured range get wider intervals if the network has weight, and `impute()` warns about them.
 
-Training hides some measured values and minimises the error at those values (squared error for numbers,
-cross-entropy for classes) plus `lambda_shrink = 0.03` times the mean square of what the network adds. See
+Each trait's network never reads that trait. Training minimises the error at all its training values, while some of the other traits are hidden at random.
+When one network serves all traits (several rows per species), measured values are hidden at random and the error is taken at those. The error is the
+squared error for numbers and ordered classes, and cross-entropy for yes/no and unordered classes. To it we add `lambda_shrink = 0.03` times the mean
+square of what the network adds. See
 `network` in `?fit_pigauto`.
 
 ### Validation-based calibration
 
-The weight on the network is chosen after training, on values that the network predicting them never saw. For one
-continuous trait, the final prediction on the latent scale is
+The weight on the network is chosen after training, on values that the network predicting them never saw. These are the validation
+values and also the training values, each predicted by a network that did not train on it. Test values are not used. For one continuous trait, the final prediction on the latent scale is
 
 $$
 z_i = w_{\mathrm{BM}}\,\mu_i + w_{\mathrm{GNN}}\,\delta_i + w_{\mathrm{mean}}\,\bar{y}.
 $$
 
 The three weights are zero or positive and sum to one, and $w_{\mathrm{GNN}}$ is at most 0.8 (`gate_cap`).
-The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE` (deprecated). The weights are those with the smallest error: the
+The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE` (deprecated). pigauto tries 0, 0.1, 0.2 and so on up to 0.8 for $w_{\mathrm{GNN}}$ and takes the value with the smallest error: the
 misclassification rate for binary and categorical traits, and the mean squared error for the others.
 
 Small sets of values can favour the network by chance. pigauto therefore chooses the weights on four fifths of
@@ -533,12 +581,20 @@ $$
 \hat{y}_i = g^{-1}(s_0 z_i + \bar{y}_0),
 $$
 
-where $g^{-1}$ reverses the log or logit. For the usual interval, $q$ is 1.96 times the standard error of the gap. An interval is
+where $g^{-1}$ reverses the log or logit. This is the filled value of a number or a proportion. The other types take one more step:
+
+- A count is rounded to a whole number of at least 0.
+- An ordered trait is filled with its median class.
+- A count with many zeros is filled with 0 if P(not zero) is below 0.5. Otherwise it gets P(not zero) times the size, rounded and at least 1.
+
+For the usual interval, $q$ is 1.96 times the standard error of the gap. An interval is
 transformed at both ends, which makes it wider for large values of a logged trait:
 
 $$
 \bigl[g^{-1}\{s_0(z_i-q)+\bar{y}_0\},\ g^{-1}\{s_0(z_i+q)+\bar{y}_0\}\bigr].
 $$
+
+The limits of a count are moved outwards to whole numbers. A limit of a proportion at or below 0.001 is shown as 0, and one at or above 0.999 as 1.
 
 For binary and categorical traits, `calibrate_probabilities = TRUE` also rescales
 the probabilities on the set-aside values. It is off by default and needs at least
@@ -548,10 +604,11 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 
 By default each gap gets its filled value plus or minus 1.96 of its standard errors
 (`interval_method = "auto"`), in `interval_lower` and `interval_upper` (`conformal_lower` and `conformal_upper`
-hold the same numbers). This covers numbers, counts, proportions, ordered classes and the size of zero-heavy counts,
+hold the same numbers). For numbers with one row per species these standard errors include the [widening](#wider-standard-errors) described above. This covers numbers, counts, proportions, ordered classes and the size of zero-heavy counts,
 and the widths differ between species, with one row or several rows per species. With `gnn = TRUE`, a trait that the
 network gives no weight is treated the same way. A trait that the network helps to fill (one row per species) gets the
-standard error of the gap times one factor for the trait, taken from errors on values left out.
+standard error of the gap times one factor for the trait, taken from errors on values left out. Classes and compositions get no interval. A number trait with
+fewer than 5 measured values, or with all values equal, gets none either.
 
 One width for all gaps of a trait (a conformal interval) remains in these cases:
 
@@ -560,12 +617,14 @@ One width for all gaps of a trait (a conformal interval) remains in these cases:
 3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
 4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` (deprecated) gave weight to
    the trait mean, and
-5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
+5. `interval_method = "conformal"` or `network = "legacy"`, and the older model except for a continuous trait with one row per species, no covariates and
+   no network (all three are deprecated).
 
-With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
+A trait with network weight and fewer than 100 validation values also uses the training values that each network left out. With `missing_frac = 0` these
+are the only ones.
 
-A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
-trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
+A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of these values with a usable error for one
+trait, and let $1 - \alpha$ be the level of the interval. It is fixed at 0.95, so $\alpha = 0.05$. Sort the absolute errors from small to large.
 The half-width $q$ is the error in position
 
 $$
@@ -595,20 +654,14 @@ also uses the older method when the joint model cannot be fitted.
 
 | Concept | File |
 |---------|------|
-| Joint model, one row per species | `R/joint_latent_baseline.R`, `R/tree_reml2.R`, `R/joint_pmm.R` |
-| Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R`, `R/row_classes.R` |
-| Network (`"columns"`) | `R/model_residual_dae.R`, `R/fit_pigauto.R`, `R/fit_helpers.R` |
+| Joint model, one row per species | `R/joint_latent_baseline.R`, `R/tree_reml2.R`, `src/tree_reml2.cpp`, `src/tree_fast.cpp`, `src/ep_sweep.cpp` |
+| Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R`, `R/row_classes.R`, `src/row_model.cpp`, `src/row_fast.cpp`, `src/row_ep.cpp`, `src/row_gibbs.cpp` |
+| Network (`"columns"`) | `R/model_residual_dae.R`, `R/network_inputs.R` (which columns are read), `R/fast_network.R` (training), `R/fit_pigauto.R`, `R/fit_helpers.R` |
 | Prediction and intervals | `R/predict_pigauto.R` |
-| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R` (deprecated), `R/pool_mi.R` |
+| Multiple imputation and pooling | `R/multi_impute.R`, `R/mi_joint.R`, `R/pool_mi.R` |
 | Imputation over many trees | `R/multi_impute_trees.R` |
 | Older method, for traits that the joint model cannot take | `R/fit_baseline.R`, `R/bm_internal.R`, `R/joint_threshold_baseline.R`, `R/ovr_categorical.R` |
 | Attention block | `R/graph_transformer_block.R` |
-
-## Older versions {#older-versions}
-
-`trait_model = "older"` uses the [older method](#older-method) for every trait, as version 0.13.0 did. It is deprecated, like
-`network = "legacy"`, and both will be removed in a later version. Their equations are in the
-[0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 
 ## Where to go next
 
@@ -617,7 +670,7 @@ splits and scores from Part 1 on questions that matter for your table.
 
 Or choose what you need:
 
-- [Decide whether to turn on the neural network](gnn-architecture.html).
+- [Use the neural network on your own data](use-the-network.html), or [read how it works](gnn-architecture.html).
 - [Read what we tested, and the limits](validation-results.html).
 - [Fit a regression with filled traits](multiple-imputation.html), which draws the gaps from the
   joint model described here.

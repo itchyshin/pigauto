@@ -276,7 +276,7 @@ If you turn on the network, it makes a second prediction for the same gap. A net
 patterns that the baseline cannot describe, for example a curved effect of temperature. With one row per species it reads only the other
 values of that species, because the baseline has already used the relatives ([a figure of what each step
 reads](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-neural-network)). To decide how
-much to listen to each prediction, pigauto tests both on measured values that it had set aside, and gives
+much to listen to each prediction, pigauto tests both on measured values that the network did not see in training, and gives
 each a weight (the weight on the network is called the **gate**).
 
 For example (these numbers are invented), if the baseline says 110 mm, the network says 120 mm, and their

@@ -9,6 +9,12 @@
   1 + 1.5 * d
 }
 
+# The traits whose intervals are not widened there: all but those with a conformal rule.
+.never_widened <- function(trait_map, interval_method) {
+  setdiff(vapply(trait_map, `[[`, "", "name"),
+          names(interval_method)[interval_method %in% c("conformal", "conformal_se")])
+}
+
 # Gaps at random also fall just outside now and then: with m measured rows, a
 # numeric predictor of a random gap does so with probability 2 / (m + 1).
 # `own`: traits whose gaps have the interval of the joint model, never widened.

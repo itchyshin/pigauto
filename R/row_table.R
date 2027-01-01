@@ -155,7 +155,7 @@
   tip <- match(spp, tree$tip.label)
   # (a star tree: the tree part and the rest among species have the same form, so the data cannot tell lambda)
   star <- all(tree$edge.length[tree$edge[, 2L] > length(tree$tip.label)] == 0)
-  Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL
+  Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL; spare <- 0L
   if (!is.null(Cx)) {
     # (the covariate of the slopes always stays)
     keep <- union(spec$slope, colnames(.own_covariates(data)$C)); Cx <- as.matrix(Cx)
@@ -164,12 +164,20 @@
     n_i <- tabulate(sp, length(spp)); between <- (rowsum(Cx, factor(sp, seq_along(spp))) / pmax(n_i, 1))[sp, , drop = FALSE]
     within <- Cx - between; within[abs(within) < 1e-10] <- 0
     between <- sweep(between, 2L, colMeans(between))
-    # (columns that say the same as those before them are left out)
+    # (numeric columns that say the same as those before them are left out. The columns of a factor all
+    # stay, as in the model for one row per species: with one left out, a level that no measured row has
+    # would be filled from whichever level that is, so the fill would change with the names of the levels)
+    level <- is.na((data$cov_means %||% numeric(ncol(data$covariates)))[match(colnames(Cx), colnames(data$covariates))])
+    if (length(level) != ncol(Cx)) level <- logical(ncol(Cx))
     parts <- cbind(1, within[, seq_along(first), drop = FALSE], between,
                    within[, setdiff(seq_len(ncol(Cx)), seq_along(first)), drop = FALSE])
     colnames(parts) <- c("", if (length(first)) "slope", rep("", 2L * ncol(Cx) - length(first)))
-    parts <- parts[, c(TRUE, colSums(parts[, -1L, drop = FALSE]^2) > 1e-12 * nrow(Y)), drop = FALSE]
-    q <- qr(parts); X <- parts[, sort(q$pivot[seq_len(q$rank)]), drop = FALSE]
+    level <- c(FALSE, level[seq_along(first)], level, level[setdiff(seq_len(ncol(Cx)), seq_along(first))])
+    some <- c(TRUE, colSums(parts[, -1L, drop = FALSE]^2) > 1e-12 * nrow(Y))
+    parts <- parts[, some, drop = FALSE]; level <- level[some]
+    q <- qr(parts[, !level, drop = FALSE])
+    X <- parts[, sort(c(which(!level)[q$pivot[seq_len(q$rank)]], which(level))), drop = FALSE]
+    if (any(level)) spare <- ncol(X) - qr(X)$rank
     if ("slope" %in% colnames(X)) slope_col <- match("slope", colnames(X))
     if (length(first)) {
       can <- .rt_can_slope(Y, if (is.null(slope_col)) numeric(nrow(Y)) else within[, 1L], sp)
@@ -189,8 +197,8 @@
     message("'", spec$group, "' has ", n_g, " groups. The time rises steeply with groups times traits (minutes for 300 groups and ",
             "2 traits, much longer for 1,000). Join small groups, or leave out `row_group`, if this takes too long.")
   }
-  if (tell) .tell_many_covariates(ncol(X) - 1L, Y)
-  d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
+  if (tell) .tell_many_covariates(ncol(X) - 1L - spare, Y)
+  d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp, spare)
   d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n; d$star <- star
   # With one row in every species, the part of a species that does not follow the
   # tree and the rest of the row are one and the same: the first is left out.

@@ -10,6 +10,15 @@
   ([#418](https://github.com/itchyshin/pigauto/issues/418)).
 - `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
   before, and the check said `ready`. `multi_impute()` stops with the same message. If your classes are number codes, ten or more of them, declare the trait in `trait_types`.
+- Several rows per species: the fill of a gap no longer depends on how the levels of a factor covariate are named. It did when no row with that level had a measured value of the trait.
+  Fills of such tables change a little. With one row per species nothing changes.
+- Several rows per species: the weak prior on the effects of covariates on a composition now follows the spread of the composition. It was too weak for a composition that varies little and too
+  strong for one that varies a lot.
+- With `gnn = TRUE`, the warning about fills beyond the measured data now says which intervals were widened. It never did. The warning that a simpler model was fitted to the species means now says correctly
+  what still differs between rows.
+- The page [How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html) was checked line by line against the code and corrected. It now says when the search uses AI-REML, and that `impute()` widens
+  standard errors where its errors on hidden values are larger than expected. The equations of the older model are in the
+  [0.14.0 source of the page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 - "Common pitfalls" has a new section on zeros that mean "does not apply", such as the wood density of a herb.
 - `trait_signal()` takes the same trees as `impute()`: branches of length zero, trees without a root and trees with a branch below the root no longer stop it, and species that are not on the
   tree are left out with a message ([#419](https://github.com/itchyshin/pigauto/issues/419)).

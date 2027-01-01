@@ -9,6 +9,8 @@
 # nothing, and the columns are uncorrelated over all rows, so no pair of them
 # needs a prior of its own. Everything else is linear: K z-scored values =
 # A x (K - 1 columns), with A = axes / SD of each part.
+# With several rows per species each column is also divided by its SD (`s`), because the prior on the
+# effects of covariates in that model is for columns with SD 1.
 
 # The prepared data with each composition replaced by its columns, or NULL when
 # no composition can enter (fewer than 3 measured rows, or rows all equal; the
@@ -33,7 +35,8 @@
     V <- e$vectors[, seq_len(r), drop = FALSE]
     # (a sign for each axis that does not depend on the order of the parts)
     V <- sweep(V, 2L, ifelse(colSums((all_rows %*% V)^3) < 0, -1, 1), "*")
-    map[[as.character(lc[1L])]] <- list(name = tm$name, cols = lc, V = V, A = V / tm$sd,
+    s <- if (isTRUE(data$multi_obs)) sqrt(e$values[seq_len(r)]) else rep(1, r)
+    map[[as.character(lc[1L])]] <- list(name = tm$name, cols = lc, V = V, s = s, A = sweep(V / tm$sd, 2L, s, "*"),
                                         off = drop(mid - V %*% crossprod(V, mid)) / tm$sd,   # (mean in the directions left out)
                                         sd = tm$sd, parts = tm$input_cols %||% tm$levels)
   }
@@ -51,7 +54,7 @@
       at <- at + length(lc)
     } else {
       r <- ncol(m$V)
-      values[[length(values) + 1L]] <- sweep(X[, lc, drop = FALSE], 2L, m$sd, "*") %*% m$V
+      values[[length(values) + 1L]] <- sweep(sweep(X[, lc, drop = FALSE], 2L, m$sd, "*") %*% m$V, 2L, m$s, "/")
       names_new <- c(names_new, paste0(m$name, ":", seq_len(r)))
       for (a in seq_len(r)) {
         trait_map[[length(trait_map) + 1L]] <- list(

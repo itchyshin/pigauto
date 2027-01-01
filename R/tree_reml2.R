@@ -294,8 +294,9 @@ NULL
   # correlation, sd0[2] for tree minus non-tree, on the z scale.
   sd0 <- c(1, 0.5)
   # With two traits the draws do not take the two correlations as alike: SD 2. With more
-  # traits this made intervals no better, so they keep the prior of the fit, and so does one trait
-  # in two columns, a zero-heavy count (dev/reml_profile/prior.md).
+  # traits this made intervals no better, so they keep the prior of the fit, and so does a zero-heavy
+  # count alone (dev/reml_profile/prior.md). One unordered trait with three classes counts as two
+  # columns with names of their own, so it takes SD 2 as well.
   # (option for study: another SD; "fit" for the prior of the fit)
   sd_gap <- getOption("pigauto.draw_diff", if (K == 2L && (is.null(trait) || trait[1L] != trait[2L])) 2 else "fit")
   if (identical(sd_gap, "fit")) sd_gap <- NULL

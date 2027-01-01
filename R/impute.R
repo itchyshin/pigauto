@@ -704,8 +704,7 @@ impute <- function(traits, tree, species_col = NULL,
                   pmm_K          = pmm_K)
 
   .warn_beyond(pred$beyond_range, pd$X_scaled, NCOL(pd$covariates %||% matrix(0, 0, 0)),
-               pd$trait_map, setdiff(vapply(pd$trait_map, `[[`, "", "name"),
-                                     names(which(pred$interval_method %in% c("conformal", "conformal_se")))))
+               pd$trait_map, .never_widened(pd$trait_map, pred$interval_method))
 
   # 7. Build the completed data.frame: observed values preserved,
   #    missing cells filled with model predictions.  This is the primary
