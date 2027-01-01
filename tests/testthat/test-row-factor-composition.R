@@ -19,8 +19,10 @@ test_that("the names of factor levels do not change the fills or intervals of re
          upper = r$prediction$interval_upper[gap, 1L])
   }
   one <- fill(c(p = "a", q = "b", r = "c"))
-  expect_equal(fill(c(p = "a", q = "c", r = "b")), one, tolerance = 1e-6)
-  expect_equal(fill(c(p = "c", q = "b", r = "a")), one, tolerance = 1e-6)
+  # Names made a difference of 16 to 27% once. Not stricter than 1%: the tree variance is zero here, and a search that ends
+  # at 1e-7 instead of 0 (as on macOS) moves these fills by up to 0.1%, a small part of their standard error of 33.
+  expect_equal(fill(c(p = "a", q = "c", r = "b")), one, tolerance = 0.01)
+  expect_equal(fill(c(p = "c", q = "b", r = "a")), one, tolerance = 0.01)
 })
 
 test_that("the repeated-row design keeps every level of a factor, and counts the levels as one fewer", {
