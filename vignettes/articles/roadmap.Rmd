@@ -183,7 +183,7 @@ If one continuous predictor is the only column with gaps and you have no tree, u
 multiple-imputation package such as `smcfcs` or `jomo`. (`multi_impute_analysis()`, which did this here, is deprecated.)
 
 Nor can we guarantee that an interval holds 95% of the true values for your data, because the
-95% rests on the model: for example, that groups of species evolve at the same rate.
+95% rests on the model: for example, that a group of species without measured values evolves at the same rate as the rest.
 
 ## How to tell us what you need
 

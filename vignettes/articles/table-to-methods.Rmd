@@ -323,8 +323,8 @@ times_wide <- exp(score_mass * sd_mass)
   our 33 masses and 18 migration codes.
 - **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
   relatives are further away than for 90% of the measured birds. Their intervals are
-  wider, but they assume that all groups of species vary at about the same rate, so they
-  can still be too narrow. `far_from_relatives()` lists them. A value without
+  wider. But without close measured relatives pigauto cannot see whether their group varies more than the
+  rest, so they can still be too narrow. `far_from_relatives()` lists them. A value without
   a mark is not shown to be safe.
 - **`Held-out test-set metrics`** are scores on measured values that pigauto hid
   at random. The RMSE (a typical error) is in standard deviations of the logged

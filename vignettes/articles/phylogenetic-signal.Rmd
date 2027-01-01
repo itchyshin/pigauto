@@ -45,9 +45,9 @@ The main columns, with lambda rounded:
 #> 7 Trophic.Level = Scavenger   300  binary    lambda       NA rare_class
 ```
 
-- **Near 1:** relatives are as alike as the tree predicts if traits change by a random walk along its branches (Brownian motion).
-- **Near 0:** relatives are no more alike than any two species.
-- **In between:** the share of the variance between species that follows the tree. At 0.6, 60% follows the tree and 40% does not.
+- Near 1: relatives are as alike as the tree predicts if traits change by a random walk along its branches (Brownian motion).
+- Near 0: relatives are no more alike than any two species.
+- In between: the share of the variance between species that follows the tree. At 0.6, 60% follows the tree and 40% does not.
 
 If you know **repeatability** (the intra-class correlation), lambda is the same idea. Repeatability asks how alike two
 measurements of one individual are. Lambda asks how alike relatives are.
@@ -101,8 +101,8 @@ We simulated traits with a known lambda, 50 to 60 tables for each number of spec
 
 ## What to do with it
 
-- **High signal:** relatives help to fill the gaps. Check how well with [your own data](check-accuracy.html).
-- **Low signal:** relatives say little, so the filled values lie near the average, unless [other traits](mixed-types.html) or
+- With a high signal, relatives help to fill the gaps. Check how well with [your own data](check-accuracy.html).
+- With a low signal, relatives say little, so the filled values lie near the average, unless [other traits](mixed-types.html) or
   [covariates](covariates.html) explain the trait.
 - There is no lambda above which filling is safe. Hiding measured values and comparing them with the filled ones tells you more.
 

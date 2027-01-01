@@ -234,7 +234,8 @@
 #'   no measured value cannot show its rate, and a message names the trait.
 #'
 #'   **Intervals can be too narrow** for very small tables, for deep species in trees with tips at different
-#'   depths (e.g., fossils), for proportions of exactly 0 or 1, and for clades that vary more than the rest.
+#'   depths (e.g., fossils), for proportions of exactly 0 or 1, and for clades that vary more than the rest
+#'   and have few measured species.
 #'   For numbers, see
 #'   [the results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results).
 #'   pigauto hides some measured cells the way the gaps are, predicts them, and widens the standard errors
