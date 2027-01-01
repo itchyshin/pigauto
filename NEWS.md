@@ -11,7 +11,8 @@
 - `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
   before, and the check said `ready`. `multi_impute()` stops with the same message. If your classes are number codes, ten or more of them, declare the trait in `trait_types`.
 - Several rows per species: the fill of a gap no longer depends on how the levels of a factor covariate are named. It did when no row with that level had a measured value of the trait.
-  Fills of such tables change a little. With one row per species nothing changes.
+  In simulated tables with a factor of four levels the fills changed by at most 0.03 standard deviations of the trait. Where a level had no measured value of the trait, the intervals had been about half as wide as
+  they should be. With one row per species, number covariates or factors with two levels nothing changes.
 - Several rows per species: the weak prior on the effects of covariates on a composition now follows the spread of the composition. It was too weak for a composition that varies little and too
   strong for one that varies a lot.
 - With `gnn = TRUE`, the warning about fills beyond the measured data now says which intervals were widened. It never did. The warning that a simpler model was fitted to the species means now says correctly
