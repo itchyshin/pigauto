@@ -31,7 +31,8 @@ compare_network(my_traits, tree)
 ```
 
 This hides some of your measured values, fills them with and without the network, and tells you for each trait which was closer. If it
-says "use the network", add `gnn = TRUE` to `impute()`. If it does not, you are done: the default is the better choice.
+says "use the network", add `gnn = TRUE` to `impute()`. If it does not, stay with the default. If you have covariates, give them in both calls. If whole species or groups are missing in your table, or only one of
+your traits has gaps, first read [Hide what is missing](#hide-what-is-missing).
 
 The rest of the page does this step by step.
 
@@ -85,7 +86,8 @@ This is fast, and you can explain it in one sentence in your paper. It needs no 
 
 ## 3. Compare on values you know
 
-If you do not know the shape, compare. We use the full table, because the function hides values itself.
+If you do not know the shape, compare. The function hides some of the measured values itself, so give it your own table, gaps and all.
+Here we give it the full example table.
 
 ```r
 compare_network(traits, tree300, covariates = climate)
@@ -110,15 +112,55 @@ In each of five rounds it hid 60 growth rates and filled them twice.
 What about the simple fix? With the squares of all four covariates and all their products, the error without the network fell from 0.92 to 0.68.
 The network was still better (0.43), because the true curves here are not simple squares.
 
-### Hide what is missing
+### Hide what is missing {#hide-what-is-missing}
 
-Single hidden values are easy to fill when close relatives are measured. If whole species or whole groups are missing in your table, hide those
-instead:
+Hide values in the way your own gaps arose. Which traits are missing for the species that you want to fill?
+
+| Your gaps | What to use |
+|:--|:--|
+| Single values here and there | `holdout = "cell"`, the default |
+| All traits of species scattered over the tree | `holdout = "species"` |
+| All traits of a whole genus, family or other group | `holdout = "clade"` |
+| One trait of a whole group, and the other traits have no gaps anywhere | Give the other traits as covariates, with `holdout = "clade"` ([below](#one-trait-missing)) |
+| Only some traits, any other case | `holdout = "cell"` |
+
+If you have one trait, as in our example, `"cell"` and `"species"` test the same thing. For a missing family, use
 
 ```r
-compare_network(traits, tree300, covariates = climate, holdout = "species")
 compare_network(traits, tree300, covariates = climate, holdout = "clade")
 ```
+
+#### Only one trait is missing {#one-trait-missing}
+
+`"species"` and `"clade"` hide *all* traits of the chosen species, but never the covariates. Say that growth follows a curve in body size, and that only
+growth has gaps. The network fills growth from body size. If the test hides body size too, the network has nothing to work with, and the advice is
+"leave it off" although it would help.
+
+So give body size as a covariate. This works only if it has no gaps:
+
+```r
+compare_network(my_traits["growth"], tree, covariates = my_traits["body_size"], holdout = "clade")
+
+# if the advice is "use the network", fill in the same way
+impute(my_traits["growth"], tree, covariates = my_traits["body_size"], gnn = TRUE)
+```
+
+For two such traits, write `my_traits[c("body_size", "wing_length")]`. If they have gaps, keep them as traits and use `"cell"`.
+
+We checked this with 300 simulated tables of two traits, where one trait was missing in a whole group of relatives. We counted the tables in which the network lowered the error on
+these gaps by at least 5%, and how many of them got the advice "use the network":
+
+| Curve between the two traits | Tables | `"clade"`, both as traits | `"cell"`, both as traits | `"clade"`, one as covariate |
+|:--|--:|--:|--:|--:|
+| Strong | 100 | 0 of 94 | 93 of 94 | 93 of 95 |
+| Mild | 100 | 0 of 36 | 9 of 36 | 20 of 33 |
+| None (a straight line) | 100 | no gain to find | no gain to find | no gain to find |
+
+- With the gaps in 60 scattered species, `"species"` found 0 of 142 gains and `"cell"` 107.
+- With both traits missing in the group, the network never lowered the error by more than 2%, and `"clade"` was right to say "leave it off".
+- "Use the network" is not a promise. Of the 112 tables where `"cell"` said so, 10 gained less than 5%, and 6 of these got worse, one by 29%. With the covariate it was 17 of 130, and 7 got worse, one by 23%.
+
+The script and all results are in [script/compare_network_hidden](https://github.com/itchyshin/pigauto/tree/main/script/compare_network_hidden).
 
 With several rows per species, add `species_col = "species"`, as in `impute()`. If such a table also has a yes/no trait, a class, an ordered trait or a count
 with many zeros, `gnn = TRUE` also changes the model under the network. The fills can then change even where the weight is 0, and the printed result says so.

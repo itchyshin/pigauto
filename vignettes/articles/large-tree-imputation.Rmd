@@ -185,6 +185,13 @@ trait, and what to fix first. Each filled number has its own 95% interval, in
 `my_result$prediction$interval_lower` and `interval_upper`. It is wise to note the time and memory
 on a smaller tree before scaling up.
 
+For a regression, make several completed data sets and take the rows you need from each:
+
+```{r own-draws, eval=FALSE}
+mi <- multi_impute(my_traits, my_tree, m = 20, seed = 42L, threads = 4)
+my_rows <- lapply(get_imputed_datasets(mi), function(d) d[wanted, ])   # wanted: names of your species
+```
+
 ## Limits {#limits}
 
 - The times and memory are single runs on one computer.

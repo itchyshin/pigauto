@@ -266,6 +266,11 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   }
   if (!is.data.frame(traits)) stop("'traits' must be a data.frame.")
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  nameless <- if (is.null(names(traits))) seq_along(traits) else which(is.na(names(traits)) | !nzchar(names(traits)))
+  if (length(nameless)) {
+    stop("Column ", nameless[1L], " of `traits` has no name. Give every column a name, for example with names(traits)[",
+         nameless[1L], "] <- \"mass\".", call. = FALSE)
+  }
   if (anyDuplicated(names(traits))) {
     stop("`traits` has more than one column named '",
          names(traits)[anyDuplicated(names(traits))],
@@ -1075,10 +1080,18 @@ align_covariates_to_obs <- function(covariates,
          "contradicts that type.",
          if (tp == "binary") paste0(
            " A binary column needs two levels. If only one was measured, name both, ",
-           "for example factor(x, levels = c(\"no\", \"yes\"))."),
+           "for example factor(x, levels = c(\"no\", \"yes\")).", .two_number_hint(obs)),
          call. = FALSE)
   }
   invisible(TRUE)
+}
+
+# A yes/no trait coded with two numbers other than 0 and 1, such as 1 and 2.
+.two_number_hint <- function(x) {
+  two <- if (is.numeric(x)) sort(unique(x))
+  if (length(two) != 2L) return("")
+  paste0(" This column holds the numbers ", two[1L], " and ", two[2L], ". Only 0 and 1 are read as no and yes, so name what they mean, ",
+         "for example factor(x, levels = c(", two[1L], ", ", two[2L], "), labels = c(\"no\", \"yes\")).")
 }
 
 #' @keywords internal

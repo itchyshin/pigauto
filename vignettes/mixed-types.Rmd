@@ -259,6 +259,11 @@ sum to 1 (within 1%).
   the logging off for the whole trait. If only a few values do so, a message names their
   species.
 
+### A trait that only some species have {#only-some-species}
+
+Wood density exists only in woody plants. Write `NA` for the herbs, not 0, and keep the yes/no trait in the table. With zeros, woody plants are filled with values that are too low.
+[Common pitfalls, section 8](common-pitfalls.html#zero-that-means-does-not-apply) has the code and what we tested.
+
 ## Read the results for each type
 
 `filled$prediction` holds more than the filled values, and what you can use

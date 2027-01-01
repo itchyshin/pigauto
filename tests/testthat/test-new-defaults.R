@@ -118,6 +118,21 @@ test_that("a curved relation is reported, a straight one is not", {
   expect_false(any(grepl("Curved relation|Whole groups", straight)))
 })
 
+test_that("a curve is not reported for fills that it cannot change, but always for a regression", {
+  s <- two_traits(200, 5, curve = TRUE)
+  s$d$a[s$gone] <- NA
+  curve <- function(x) any(grepl("Curved relation", x))
+  expect_false(curve(notes_of(fill(s))))
+  draw <- function(s) notes_of(multi_impute(s$d, s$tree, m = 2L, seed = 1L, log_transform = FALSE, verbose = FALSE))
+  expect_match(draw(s), "Curved relation between traits: .*can come out too straight", all = FALSE)
+  expect_false(curve(draw(two_traits(200, 6))))
+  x <- two_traits(200, 5, curve = TRUE)
+  x$d <- data.frame(a = ifelse(x$gone, NA, x$d$a), b = x$truth, row.names = rownames(x$d))
+  expect_match(draw(x), "Curved relation between traits: 'b'", all = FALSE)     # gaps in the predictor only
+  s$d$a[which(s$gone)[1]] <- 0.5       # one species with a gap in b now has a measured
+  expect_true(curve(notes_of(fill(s))))
+})
+
 test_that("a whole group without measured values is reported", {
   s <- two_traits(200, 7, clade = TRUE)
   expect_match(notes_of(fill(s)), "Whole groups of related species have no measured value: 'b'",

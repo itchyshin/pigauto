@@ -36,8 +36,8 @@ test_that("trait signal reports sparse and constant traits without fabricating e
   expect_error(trait_signal(x, tree, log_transform = TRUE), "positive")
   expect_error(trait_signal(x, tree, trait_types = c(a = "binary")), "0 or 1")
   expect_error(trait_signal(x, tree, trait_types = c(q = "continuous")), "trait_types")
-  rownames(x)[1] <- "unmatched"
-  expect_error(trait_signal(x, tree), "unmatched")
+  rownames(x) <- paste0("other", 1:30)
+  expect_error(trait_signal(x, tree), "No species")
 })
 
 test_that("Brownian log area has strong signal and numeric binary overrides work", {
@@ -66,4 +66,44 @@ test_that("trait signal logs by the rule of impute() when log_transform is left 
   x$mass[1] <- 0
   expect_message(out <- suppressWarnings(trait_signal(x["mass"], tree)), "not log-transformed because 1 of")
   expect_equal(out$scale, "original")
+})
+
+test_that("trait signal takes the trees and tables that impute() takes (#419)", {
+  skip_if_not_installed("phylolm")
+  set.seed(1)
+  tree <- ape::rcoal(120)
+  y <- ape::rTraitCont(tree) + rnorm(120, 0, 0.1)
+  x <- data.frame(y = y, row.names = tree$tip.label)
+  signal <- function(x, tree) suppressWarnings(trait_signal(x, tree, log_transform = FALSE))
+  # The likelihood of lambda from the whole covariance matrix.
+  exact <- function(x, tree) {
+    V <- ape::vcv(tree)[rownames(x), rownames(x)]
+    minus <- function(l) {
+      M <- l * V; diag(M) <- diag(V)
+      L <- t(chol(M)); o <- forwardsolve(L, cbind(1, x$y))
+      nrow(x) * log(mean(stats::lm.fit(o[, 1, drop = FALSE], o[, 2])$residuals^2)) / 2 + sum(log(diag(L)))
+    }
+    stats::optimize(minus, c(0, 1), tol = 1e-7)$minimum
+  }
+  # Sister species without any branch between them, and inner branches of length zero.
+  zero <- tree
+  tips <- which(zero$edge[, 2] <= 120)
+  zero$edge.length[c(tips[1:30], setdiff(seq_len(nrow(zero$edge)), tips)[5:20])] <- 0
+  expect_equal(signal(x, zero)$estimate, exact(x, zero), tolerance = 1e-4)
+  loose <- ape::unroot(tree)
+  expect_false(ape::is.rooted(loose))
+  expect_equal(signal(x, loose)$estimate, exact(x, loose), tolerance = 1e-4)
+  below <- tree
+  below$root.edge <- 1
+  expect_equal(signal(x, below), signal(x, tree))
+  star <- ape::stree(120)
+  star$edge.length <- rep(1, 120)
+  star$tip.label <- tree$tip.label
+  expect_equal(signal(x, star)[c("estimate", "status")], data.frame(estimate = NA_real_, status = "failed"))
+  # Species that are not on the tree.
+  more <- rbind(x, data.frame(y = 1:2, row.names = c("new1", "new2")))
+  expect_message(out <- signal(more, tree), "not on the tree: 2 of 122 species \\(new1, new2\\)")
+  expect_equal(out, signal(x, tree))
+  zero$edge.length[1] <- -1
+  expect_error(signal(x, zero), "negative branch lengths")
 })

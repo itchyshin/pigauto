@@ -2,8 +2,23 @@
 
 - New `compare_network()` hides some of the values you measured, fills them with and without the neural network, and advises for each trait
   whether to use it. It can hide single values, whole species or groups of relatives.
+  The last two hide all traits of a species. If only some traits have gaps, they can miss a real gain. The help page and the new page below say what to use then.
 - New page [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html). It shows how to decide, with an example where the network helps and
   eight tables of real species: there it lowered the error clearly for 2 of 37 traits and made none clearly worse.
+- `cross_validate()` has a new argument `row_group`, with one label per row. It hides all rows of a group together, such as those of one research group,
+  and gives the error and interval coverage of each group in `by_group`
+  ([#418](https://github.com/itchyshin/pigauto/issues/418)).
+- `check_pigauto()` and `impute()` now warn when a text column holds mostly numbers, such as a body mass with one `"n/a"` or `"1,200"`. pigauto took each number for a class
+  before, and the check said `ready`. `multi_impute()` stops with the same message.
+- "Common pitfalls" has a new section on zeros that mean "does not apply", such as the wood density of a herb.
+- `trait_signal()` takes the same trees as `impute()`: branches of length zero, trees without a root and trees with a branch below the root no longer stop it, and species that are not on the
+  tree are left out with a message ([#419](https://github.com/itchyshin/pigauto/issues/419)).
+- `impute()` no longer warns about a curved relation between traits when none of the species with a gap has another trait measured, because the curve then says little about
+  the filled values. `multi_impute()` now does warn about curves, because a regression uses the relation itself; it never did before.
+  In simulated tables the slope of a squared term came out about a quarter too small. The page on regression shows what to do about it. Suggested in [#387](https://github.com/itchyshin/pigauto/issues/387).
+- `cross_validate()` stops when `seeds` is empty, uses a repeated seed once with a warning, and warns when some folds hold no value of a trait. Before, a repeated seed counted the same folds twice.
+- Clearer messages for a column without a name, for a yes/no trait coded 1 and 2, and for a table whose only gaps are in species that are not on the tree.
+- `completed_data()` says what to use for a result of `multi_impute()`, and the note about a thread limit gives the full option to set.
 
 # pigauto 0.15.0
 

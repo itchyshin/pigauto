@@ -1266,7 +1266,7 @@
   in_traits <- !is.na(input_row_order)
   if (!anyNA(X[in_traits, , drop = FALSE])) {
     stop("draws_method = \"posterior\": no missing cells to impute; every ",
-         "trait cell in `traits` is observed.", call. = FALSE)
+         "trait cell of the species on the tree is observed.", call. = FALSE)
   }
   fit <- .mip_fit(X, tree_use, ctl, verbose = verbose)
 

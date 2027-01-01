@@ -16,7 +16,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-Does your pigauto result look odd? Here are seven questions that come up when
+Does your pigauto result look odd? Here are eight questions that come up when
 people first run pigauto on their own data, each with the reason, a quick check and
 a fix. Every section has code that you can run, except section 5, which links to the
 page that has it.
@@ -28,6 +28,7 @@ page that has it.
 5. [All rows of a species get the same prediction](#repeated-observations-seeds-and-interval-widths)
 6. [My yes/no trait came back as 0.15](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
+8. [My zeros mean "does not apply"](#zero-that-means-does-not-apply)
 
 *These answers are for version 0.14.0 or later ([how to install it](getting-started.html#install-from-github)). Each section runs in
 seconds, except the comparison in section 7 (about 20 seconds).*
@@ -524,7 +525,7 @@ both[both$metric == "rmse",
 #> 6 Wing.Length     0.3756967  0.06964146 0.3756967 0.06964146
 ```
 
-Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
+The error was 0.365 without and 0.364 with the network for mass, and 0.376 in both for wing length (lower is
 better). The network is not worth its time for these two
 traits. After version 0.15.0, `compare_network()` makes this comparison in one call.
 
@@ -536,6 +537,100 @@ any covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
 should be above 1 for every column.
 
 See also [Use the neural network on your own data](https://itchyshin.github.io/pigauto/articles/use-the-network.html).
+
+## 8. "My zeros mean 'does not apply'" {#zero-that-means-does-not-apply}
+
+Some traits exist only in some species. A herb has no wood, so many trait tables give it a wood density of 0. pigauto then fills woody plants with
+values that are too low.
+
+### The zero is a code, not a measurement {#why-the-zero-is-a-code}
+
+pigauto cannot know that 0 means "has no wood". It reads a very light wood, and relatives of the herbs are pulled towards 0. One
+zero also switches off the logging of the whole trait.
+
+### Check whether the zeros follow a yes/no trait {#check-the-zeros}
+
+We simulate a wood density for woody plants on the bundled tree, give the herbs a 0, and hide the density of 30 woody plants. The growth form is
+unknown for 60 species.
+
+```{r section8-diag, eval = FALSE}
+library(pigauto)
+data(tree300)
+set.seed(1L)
+form <- ape::rTraitCont(tree300)
+wood <- ape::rTraitCont(tree300)
+herb <- form < median(form)
+truth <- exp(-0.6 + 0.25 * as.numeric(scale(wood)))
+plants <- data.frame(herbaceous = herb, wood_density = ifelse(herb, 0, truth),
+                     row.names = tree300$tip.label)
+hide <- sample(which(!herb), 30L)
+plants$wood_density[hide] <- NA
+plants$herbaceous[sample(300L, 60L)] <- NA
+
+table(herbaceous = plants$herbaceous, zero = plants$wood_density == 0)
+
+typical_ratio <- function(result) {
+  exp(median(abs(log(completed_data(result)$wood_density[hide] / truth[hide]))))
+}
+with_zeros <- impute(plants, tree300, seed = 1L, verbose = FALSE)
+typical_ratio(with_zeros)
+```
+
+```
+#>           zero
+#> herbaceous FALSE TRUE
+#>      FALSE    90    0
+#>      TRUE      0  123
+#> [1] 1.227844
+```
+
+All zeros are herbs and no woody plant has one, so the zeros only repeat the growth form. The filled densities are typically 1.23 times too high or too
+low.
+
+### Write NA, and keep the yes/no trait {#fix-write-na-for-does-not-apply}
+
+First let the zeros and the measured densities tell us the growth form where it is missing. Then replace the zeros by `NA`, fill all traits together, and
+empty the values that do not apply.
+
+```{r section8-fix, eval = FALSE}
+known <- !is.na(plants$wood_density)
+plants$herbaceous[known] <- plants$wood_density[known] == 0
+plants$wood_density[plants$wood_density %in% 0] <- NA
+with_na <- impute(plants, tree300, seed = 1L, verbose = FALSE)
+typical_ratio(with_na)
+
+filled <- completed_data(with_na)
+filled$wood_density[filled$herbaceous] <- NA     # or 0, if your analysis needs it
+```
+
+```
+#> [1] 1.085194
+```
+
+The typical ratio falls from 1.23 to 1.09. If your table has no such yes/no trait, make one from the zeros.
+
+**Is it a problem if most of the column becomes `NA`?** No. The zeros only said "this is a herb", and the yes/no trait still says so. We checked this in
+1,350 simulated tables with 20%, 50% or 80% herbs and 100, 400 or 1,600 species, where the other traits were unrelated or related to wood density. The error is the typical
+miss on the log scale, where 0.1 is about 10%.
+
+| In woody plants, or as stated | Zeros kept | `NA` |
+|:--|--:|--:|
+| Error of wood density, growth form known | 0.25 | 0.11 |
+| Error of wood density, growth form missing | 0.64 | 0.11 |
+| The same, with 80% herbs | 1.07 | 0.11 |
+| Error of height, all plants | 0.36 | 0.35 |
+| Growth form filled correctly | 93% | 93% |
+
+`NA` was better for wood density in all 27 settings. Filling the woody plants alone was as accurate (0.11), but it leaves out every species whose growth form is unknown.
+
+We saw the same in real birds. We pretended that herbivores have no beak length, or that only they have one, in 2,000 species at a time. The error of beak length was 0.31 and 0.29 with zeros,
+and 0.18 and 0.16 with `NA`.
+
+A regression changes too. In simulated tables with 20% herbs, the slope of log wood density on log height among woody plants was 0.15 in the full data, 0.15 after `multi_impute()` with `NA`,
+and 0.20 with zeros. Empty the values that do not apply in every completed data set, and read [which imputations can be pooled](multiple-imputation.html#choose-a-route), because the
+table has a yes/no trait.
+
+**Keep a zero that was measured**, such as no spines on a plant that could have them.
 
 ## Where to go next
 

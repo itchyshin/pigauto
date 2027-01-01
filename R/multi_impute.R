@@ -1074,6 +1074,11 @@ print.pigauto_mi <- function(x, ...) {
   names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
   # A column of names would be a trait with one class per species: useless, and very slow.
   ids <- .name_columns(traits, data, species_col)
+  numbers <- .text_numbers(traits, setdiff(names(types)[types %in% c("binary", "categorical")], names(trait_types)))
+  if (is.null(reason) && length(numbers)) {
+    stop(paste(unlist(numbers), collapse = " "), " Correct or remove the values that are not numbers, and make the column numeric. ",
+         "If the numbers are codes of classes, declare the trait in `trait_types`.", call. = FALSE)
+  }
   if (is.null(reason) && length(ids)) {
     reason <- paste0("each value of ", paste(sprintf("`%s`", ids), collapse = ", "),
                      " belongs to one species only, so it looks like a column of names and not like a trait")

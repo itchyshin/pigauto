@@ -21,3 +21,29 @@ test_that("make_missing_splits() names a wrong fraction or driver column", {
   for (bad in list(0, 9, 1:2, "z", "2", NA)) expect_error(split(bad), "'driver_col' must be", fixed = TRUE)
   expect_identical(split("b")$val_idx, split(2)$val_idx)
 })
+
+test_that("numbers stored as text are reported, with the values that are not numbers", {
+  withr::local_seed(4)
+  tree <- ape::rcoal(40)
+  d <- data.frame(mass = as.character(round(exp(rnorm(40, 3)), 1)), size = rnorm(40), row.names = tree$tip.label)
+  d$mass[1:3] <- c("n/a", "1,200", NA)
+  check <- check_pigauto(d, tree)
+  expect_identical(check$status, "ready_with_warnings")
+  note <- check$messages[check$messages$code == "numbers_as_text", ]
+  expect_match(note$text, "'mass' holds mostly numbers but is stored as text.*Not a number: \"n/a\", \"1,200\"")
+  expect_false("names_as_trait" %in% check$messages$code)
+  expect_error(multi_impute(d, tree, m = 2L, verbose = FALSE), "'mass' holds mostly numbers.*make the column numeric")
+  d$mass <- factor(d$mass)
+  expect_true("numbers_as_text" %in% check_pigauto(d, tree)$messages$code)
+  # Codes of classes, real classes, declared traits and numeric columns get no such note.
+  d$mass <- NULL
+  d$code <- factor(rep(1:8, 5)); d$diet <- rep(c("plants", "2 meals", "3", "4"), 10); d$size[2] <- NA
+  expect_false("numbers_as_text" %in% check_pigauto(d, tree)$messages$code)
+  d$many <- as.character(rep(1:10, 4))
+  expect_true("numbers_as_text" %in% check_pigauto(d, tree)$messages$code)
+  expect_false("numbers_as_text" %in% check_pigauto(d, tree, trait_types = c(many = "categorical"))$messages$code)
+})
+
+test_that("completed_data() of a multi_impute() result names the function to use", {
+  expect_error(completed_data(structure(list(datasets = list(1, 2)), class = "pigauto_mi")), "holds 2 completed data sets. Use get_imputed_datasets()", fixed = TRUE)
+})

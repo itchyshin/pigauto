@@ -665,17 +665,12 @@ test_that("tree check identifies an unrooted polytomy", {
   expect_true("tree_polytomy" %in% result$messages$code)
 })
 
-test_that("zero requested CV repetitions returns a typed empty summary", {
+test_that("an empty seeds vector is refused", {
   tree <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1):1);")
   d <- data.frame(x = c(1, 2, 4, 3), row.names = tree$tip.label)
   pd <- preprocess_traits(d, tree, log_transform = FALSE)
-  cv <- cross_validate(pd, tree, k = 3L, seeds = numeric(), verbose = FALSE,
-                       gnn = FALSE, k_eigen = 2L)
-  expect_s3_class(cv, "pigauto_cv")
-  expect_equal(nrow(cv$results), 0L)
-  expect_identical(names(cv$results), c("fold", "rep", "trait", "type", "metric", "value"))
-  expect_type(cv$results$value, "double")
-  expect_equal(nrow(cv$summary), 0L)
+  # (an empty summary hid a mistake in the caller's code)
+  expect_error(cross_validate(pd, tree, k = 3L, seeds = numeric(), verbose = FALSE), "at least one value")
 })
 
 test_that("test-cell scoring omits missing truth across mixed trait types", {
