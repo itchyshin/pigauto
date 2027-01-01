@@ -37,6 +37,19 @@ test_that("the repeated-row design keeps every level of a factor, and counts the
   expect_equal(d$prior[-1L], unname((2L * 3L - 3) / 2.5^2 * size))
 })
 
+test_that("a factor with two levels is one column, as 0/1 is", {
+  set.seed(4)
+  S <- 12; tree <- ape::rtree(S); sp <- rep(seq_len(S), 3); v <- sample(0:1, 36, TRUE)
+  design <- function(covariate) {
+    data <- preprocess_traits(data.frame(species = tree$tip.label[sp], y = seq_len(36)), tree,
+                              species_col = "species", covariates = data.frame(f = covariate))
+    .rt_data(.rt_same(data), tree)
+  }
+  two <- design(factor(c("no", "yes")[v + 1L])); number <- design(v)
+  expect_equal(ncol(two$X), 3L)
+  expect_equal(two$prior[-1L] / colMeans(two$X[, -1L]^2), number$prior[-1L] / colMeans(number$X[, -1L]^2))
+})
+
 test_that("the unit of a composition does not change the fills of repeated rows", {
   set.seed(3)
   S <- 40; tree <- ape::rtree(S); sp <- rep(seq_len(S), 3); x <- stats::rnorm(3 * S)

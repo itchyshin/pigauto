@@ -176,7 +176,11 @@
     some <- c(TRUE, colSums(parts[, -1L, drop = FALSE]^2) > 1e-12 * nrow(Y))
     parts <- parts[, some, drop = FALSE]; level <- level[some]
     q <- qr(parts[, !level, drop = FALSE])
-    X <- parts[, sort(c(which(!level)[q$pivot[seq_len(q$rank)]], which(level))), drop = FALSE]
+    own <- which(!level)[q$pivot[seq_len(q$rank)]]
+    # (a level that mirrors another column says nothing new: with two levels, one column as for 0/1)
+    U <- sweep(parts, 2L, sqrt(colSums(parts^2)), "/")
+    for (j in which(level)) if (all(abs(crossprod(U[, own, drop = FALSE], U[, j])) < 1 - 1e-10)) own <- c(own, j)
+    X <- parts[, sort(own), drop = FALSE]
     if (any(level)) spare <- ncol(X) - qr(X)$rank
     if ("slope" %in% colnames(X)) slope_col <- match("slope", colnames(X))
     if (length(first)) {
