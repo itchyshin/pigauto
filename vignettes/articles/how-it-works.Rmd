@@ -113,7 +113,7 @@ ggplot2::ggplot(grid, ggplot2::aes(trait, species, fill = use)) +
 nothing.*
 
 To hold out whole species or clades, use `cross_validate()` with
-`holdout = "species"` or `holdout = "clade"`. The page
+`holdout = "species"` or `holdout = "clade"`. To hide groups of rows together, such as all rows of one study, use its `row_group` argument. The page
 [Check your own predictions](check-accuracy.html) compares the two on real birds.
 
 ### Fit the baseline {#baseline-fitting}
@@ -259,7 +259,7 @@ The table lists the main symbols. A few letters are used again later, and we def
 
 The model works on transformed traits, and we call this the **latent scale**. A
 categorical trait with $K$ classes has $K$ columns in `X_scaled`, so $J$ can be larger than the number of traits (the joint
-model uses $K - 1$ of them).
+model recodes them into $K - 1$ yes/no steps).
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
@@ -302,6 +302,10 @@ $$
 \lambda_k = \frac{\Sigma_{P,kk}}{\Sigma_{P,kk} + \Sigma_{E,kk}}.
 $$
 
+With several rows per species, $\boldsymbol{\Sigma}_S$ takes the place of $\boldsymbol{\Sigma}_E$. Then lambda is the share of the species value that follows the tree, and the variation between rows of
+one species is not counted. $\mathbf{R}$ is a correlation matrix, so every species has the same variance, also when the tips of the tree differ in depth. On such a tree, lambda can differ
+from that of software that uses the covariance matrix of the tree.
+
 How each type of trait enters:
 
 | Trait type | Columns of the model |
@@ -314,10 +318,12 @@ How each type of trait enters:
 | Count with many zeros | A yes/no column for "not zero" and a number column for the size |
 | Composition of $K$ parts | $K - 1$ columns of log-ratios |
 
-The total variance of a liability is fixed at 1. A liability is never measured: only the interval that holds it
+With one row per species, the total variance of a liability is fixed at 1. With several rows, the variance within a species is fixed at 1 instead. A liability is never measured: only the interval that holds it
 is known. pigauto handles this with an approximation called expectation propagation. Each measured class is replaced by a normal value, chosen so
 that, together with what the rest of the data say, it gives the same mean and variance as the class itself would. This is repeated until the normal
-values stop changing.
+values stop changing. The probabilities of an unordered trait come from its correlated steps by a further approximation (Mendell & Elston, 1974).
+
+Two values are changed before the transform: a proportion is limited to 0.001 to 0.999, and a zero part of a composition becomes 0.000001.
 
 The covariances are fitted by restricted maximum likelihood (REML) with a few [weak priors](#weak-priors). The search walks along the tree, which
 gives the likelihood and its exact slopes, and never builds a table of all pairs of species. How it takes its steps depends on the table. All ways
@@ -345,7 +351,8 @@ model is right. It is never below 1, small penalties pull it towards 1, and the 
 widened, and the default model for several rows per species has no such step.
 
 A trait with one class only, a trait with too few measured values, and a composition with too few complete rows
-are not in this model. pigauto fills them by the [older method](#older-method), and says so.
+are not in this model. `impute()` fills them by the [older method](#older-method), and says so. `multi_impute()` never uses that method: it gives a trait with one class that class, and
+stops when a trait has fewer than 3 measured values or the joint model cannot be fitted.
 
 #### How covariates enter the model {#how-covariates-enter}
 
@@ -408,8 +415,8 @@ mean over 200 or 40 of these draws (20 above 5,000 rows). Its standard error is 
 which includes their spread.
 
 `species_slopes` adds $b_{ik} z_{ij}$, where $z_{ij}$ is the chosen covariate
-(by default its distance from the species mean) and $b_{ik}$ a slope of the species, again with a tree part and
-another part. `row_group` adds an effect for each group of rows, such as a study
+(by default its distance from the species mean) and $b_{ik}$ is how far the slope of species $i$ is from the
+common slope, again with a tree part and another part. The slopes and the species effects of all traits are correlated, in $\boldsymbol{\Sigma}_P$ and in $\boldsymbol{\Sigma}_S$. `row_group` adds an effect for each group of rows, such as a study
 ([repeated measurements](repeated-measurements.html#species-slopes)). A trait with one value per species (e.g., a
 body mass repeated over rows) counts as one measurement per species. With fewer than 10 rows beyond the first of each
 species, the data can hardly tell $s_{ik}$ from $e_{ijk}$: both stay in the model, and a weak prior on the spread of
@@ -428,8 +435,8 @@ several rows per species takes at most 24 trait columns, or 12 with `species_slo
 within a species is used once per species (with at least 20 species with two or more measured rows).
 
 With `gnn = TRUE`, several rows per species and a class trait or a count with many zeros, the model under the
-network works with one value per species: the model for one row per species, with the species mean of each covariate, plus one slope within
-species for each numeric trait.
+network works with one value per species: the model for one row per species, with the species mean of each covariate. A row then moves away from the value of its species with one slope for each
+numeric trait and covariate column, and with the other number traits measured in that row.
 
 #### Why a REML fit has weak priors {#weak-priors}
 
@@ -468,7 +475,8 @@ for an unordered trait with $K$ classes. Pairs of columns from the same composit
 kept as a column has no prior on its slopes, which come from the covariances. Means have a flat prior, and the total variance of a trait has no penalty.
 With several rows per species, the species-value model also counts 0.3 of a row without correlation when it estimates how traits go together within a row.
 
-**`multi_impute()` uses weaker priors for correlations.** Its completed data sets must show how unsure the model is. A
+**`multi_impute()` uses weaker priors for correlations.** For each completed data set it draws the covariance matrices from an approximation to their posterior (the likelihood times these
+priors). It then draws all gaps together, given those matrices and the measured values. Its completed data sets must show how unsure the model is. A
 prior that is too sure makes the intervals too narrow. So each total correlation has the prior of a pair (normal, SD 1), also with many traits.
 When the model has only two columns, the difference between the tree and the non-tree correlation has SD 2, not 0.5. This covers two traits
 (numbers, yes/no or ordered), one such trait with one numeric covariate kept as a column, and one unordered trait with three classes. A count with many zeros
@@ -555,12 +563,12 @@ $$
 
 The three weights are zero or positive and sum to one, and $w_{\mathrm{GNN}}$ is at most 0.8 (`gate_cap`).
 The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE` (deprecated). pigauto tries 0, 0.1, 0.2 and so on up to 0.8 for $w_{\mathrm{GNN}}$ and takes the value with the smallest error: the
-misclassification rate for binary and categorical traits, and the mean squared error for the others.
+misclassification rate for binary and categorical traits, and the mean squared error for the others (for a count with many zeros, the error of the expected count).
 
 Small sets of values can favour the network by chance. pigauto therefore chooses the weights on four fifths of
 these values and checks them on the remaining fifth. It does this five times and takes the median. If the network
 does not reduce the error by a clear margin (2% when choosing, 1% when checking), its weight for that round is
-zero. For classes it must also correct at least two cells when choosing and one when checking. The network must
+zero. For yes/no and unordered classes it must also correct at least two cells when choosing and one when checking. The network must
 also reduce the error by more than one standard error. With `gnn = FALSE` there is no network and nothing to
 weigh.
 
@@ -604,10 +612,16 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 
 By default each gap gets its filled value plus or minus 1.96 of its standard errors
 (`interval_method = "auto"`), in `interval_lower` and `interval_upper` (`conformal_lower` and `conformal_upper`
-hold the same numbers). For numbers with one row per species these standard errors include the [widening](#wider-standard-errors) described above. This covers numbers, counts, proportions, ordered classes and the size of zero-heavy counts,
-and the widths differ between species, with one row or several rows per species. With `gnn = TRUE`, a trait that the
+are old names for the same numbers, and go in a later version). For numbers with one row per species these standard errors include the [widening](#wider-standard-errors) described above. This covers numbers, counts, proportions, ordered classes and the size of zero-heavy counts,
+and the widths differ between species, with one row or several rows per species.
+
+- For a count with many zeros, the interval is for the count when it is not zero, so a filled 0 can lie below it. Report P(not zero) with it.
+- For an ordered trait, it is the expected class number plus or minus 1.96 times its SD, rounded to classes and widened to hold the filled class. This is an approximation. The limits count
+  the classes from 0.
+
+With `gnn = TRUE`, a trait that the
 network gives no weight is treated the same way. A trait that the network helps to fill (one row per species) gets the
-standard error of the gap times one factor for the trait, taken from errors on values left out. Classes and compositions get no interval. A number trait with
+standard error of the gap times one factor for the trait, taken from errors on values left out. Yes/no classes, unordered classes and compositions get no interval. A number trait with
 fewer than 5 measured values, or with all values equal, gets none either.
 
 One width for all gaps of a trait (a conformal interval) remains in these cases:
@@ -647,7 +661,7 @@ measured values after the errors are calculated. So we do not promise 95% from e
 ## The older method {#older-method}
 
 A few traits cannot enter the joint model: a trait with one class only, a trait with too few measured values, and a
-composition with too few complete rows. pigauto fills these one at a time with an older method, and a message names them. It
+composition with too few complete rows. `impute()` fills these one at a time with an older method, and a message names them. It
 also uses the older method when the joint model cannot be fitted.
 
 ## Where to look in the code
@@ -695,6 +709,8 @@ The papers below describe the general methods. They did not test pigauto.
   (2018). *Distribution-Free Predictive Inference for Regression.*
   Journal of the American Statistical Association, 113(523), 1094–1111.
   [https://doi.org/10.1080/01621459.2017.1307116](https://doi.org/10.1080/01621459.2017.1307116).
+- Mendell, N. R., & Elston, R. C. (1974). *Multifactorial Qualitative Traits: Genetic Analysis and Prediction of Recurrence Risks.* Biometrics, 30(1), 41–57.
+  [https://doi.org/10.2307/2529616](https://doi.org/10.2307/2529616).
 - Meyer, K. (2016). *Simple Penalties on Maximum-Likelihood Estimates of Genetic Parameters to Reduce
   Sampling Variation.* Genetics, 203(4), 1885–1900.
   [https://doi.org/10.1534/genetics.115.186114](https://doi.org/10.1534/genetics.115.186114).
