@@ -42,8 +42,8 @@ only that, because accuracy depends on your data.
   ([how to](repeated-measurements.html#species-slopes)).
 - Get a 95% prediction interval for each gap in measurements, counts, ordered states and
   proportions, wider where less is measured nearby. In [simulations](validation-results.html#prediction-interval-results), it held
-  about 95% of hidden numbers and proportions, also when whole groups were missing, and about 99% of counts. It can be too narrow where a group of
-  species varies more than the rest ([how much](check-accuracy.html)).
+  about 95% of hidden numbers and proportions, also when whole groups were missing, and about 99% of counts. It can be too narrow in a small table, or in a group of
+  species that varies more than the rest and has few measured species ([how much](check-accuracy.html)).
 - Get a probability for each class of a yes/no trait or a category. In a test with birds, 80% to 88% of hidden diets and lifestyles were
   right with scattered gaps in all 9,993 species, and fewer in small tables ([how many to expect](check-accuracy.html#how-many-right)).
 - Check the predictions on your own data by hiding single values, whole species, whole
@@ -51,8 +51,8 @@ only that, because accuracy depends on your data.
 - Plot where the gaps are, in four views (one of them ordered by the tree). We are still
   asking what other views would help
   ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
-- Estimate how much relatives resemble each other with `trait_signal()`, for continuous and
-  yes/no traits (needs the `phylolm` package).
+- Estimate how much relatives resemble each other with `trait_signal()`, for numbers, yes/no traits and classes
+  ([how to](phylogenetic-signal.html)).
 - Use one row or many rows per species (with many, the gaps of a species differ only if other traits
   or `covariates` differ between its rows).
 - Fill 100,000 species. Two continuous traits took 10 seconds and
@@ -125,9 +125,9 @@ linked issues.
    up to four predictors. It did less well when every trait followed the tree fully (lambda 1).
    We do not know how it does on real data.
 2. How should intervals widen for a group that is unusual? Each gap now has its own interval, which
-   is wider when a whole group of relatives is missing, so part of this is answered. But it does not
-   know that some clades evolve faster: a missing clade that had evolved 4 times as fast was covered
-   about 70% of the time. Allowing evolutionary rates to differ between clades is a next step.
+   is wider when a whole group of relatives is missing, so part of this is answered. It is also
+   wider when measured relatives show that their group varies more. But a group without any measured species cannot show that: one that
+   had evolved 4 times as fast was covered about 70% of the time. Allowing evolutionary rates to differ between clades is a next step.
 3. Curved relations between traits still shift the fills, and the network removes only part of the shift. How well does it
    do on real data, and with curves in classes and yes/no traits?
    How do we handle the dependence on the seed? ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
@@ -183,7 +183,7 @@ If one continuous predictor is the only column with gaps and you have no tree, u
 multiple-imputation package such as `smcfcs` or `jomo`. (`multi_impute_analysis()`, which did this here, is deprecated.)
 
 Nor can we guarantee that an interval holds 95% of the true values for your data, because the
-95% rests on the model: for example, that groups of species evolve at the same rate.
+95% rests on the model: for example, that a group of species without measured values evolves at the same rate as the rest.
 
 ## How to tell us what you need
 

@@ -576,7 +576,8 @@
 #      ratio is not taken below 1.
 # The factor is the root of the ratio at the likeness of the gap, times the t
 # quantile over the normal one, with as many degrees of freedom as there are
-# measured cells like the gaps (effective number, plus the twenty).
+# measured cells like the gaps (effective number, plus the twenty). Where errors
+# are larger among the relatives of a gap than elsewhere, .clade_spread() widens further.
 # With several correlated traits per row (`rows`), the message of a species mixes
 # its traits, so cells are hidden in the rows and the message is made again; the
 # hidden value to compare with is the mean of the rows of that trait alone.
@@ -645,11 +646,55 @@
     odds <- exp(x[i])
     b <- .gamma_slope(c(x[i], numeric(20)), c(ratio[i, j] / times[i, j], rep(1, 20)))
     h <- which(hid[, j])
-    at <- pmin(pmax(x[h], min(x[i], 0) - 1), max(x[i], 0) + 1)
+    at <- pmin(pmax(x, min(x[i], 0) - 1), max(x[i], 0) + 1)
+    like_gap <- exp(b[1L] + b[2L] * at)
+    near_gap <- .clade_spread(en$top, i, ratio[i, j] / times[i, j] / like_gap[i])
     df <- 20 + if (length(i)) sum(odds)^2 / sum(odds^2) else 0
-    out[h, j] <- sqrt(pmax(exp(b[1L] + b[2L] * at), 1)) * stats::qt(0.975, df) / stats::qnorm(0.975)
+    out[h, j] <- sqrt(pmax(like_gap[h], 1) * near_gap[h]) * stats::qt(0.975, df) / stats::qnorm(0.975)
   }
   out[order(en$ord), , drop = FALSE]
+}
+
+# How much larger the squared standardised errors are around each tip than in the
+# whole table (1 or more), from those of the tips `at` (`r`). Some groups of relatives
+# vary more than the rest (gulls and auks, #422), which one rate for the tree misses.
+# The mean of r over the relatives is pulled to 1 by `pull` extra cells; a relative
+# counts exp(-distance / reach). Reach and pull are those that best predict each r
+# from the others (normal log-likelihood). They must beat "the same everywhere" by
+# 5 units: close relatives are predicted from each other, so their errors are alike
+# by chance too.
+.clade_spread <- function(top, at, r) {
+  n <- top$n_tip; out <- rep(1, n)
+  if (length(at) < 20L) return(out)
+  X <- matrix(0, n, 2L); X[at, 1L] <- r; X[at, 2L] <- 1
+  depth <- numeric(length(top$child) + 1L)
+  for (e in seq_along(top$child)) depth[top$child[e]] <- depth[top$parent[e]] + top$edge_length[e]
+  best <- sum(-0.5 * r) + 5
+  for (reach in c(0.05, 0.1, 0.2, 0.4) * max(depth)) {
+    S <- .relatives_sum(top, X, reach)
+    for (pull in c(5, 10, 20, 40)) {
+      v <- (pull + S[, 1L]) / (pull + S[, 2L])
+      fits <- sum(-0.5 * (log(v[at]) + r / v[at]))
+      if (fits > best) { best <- fits; out <- v }
+    }
+  }
+  pmax(out, 1)
+}
+
+# For every tip the sum of the rows of X over the other tips, each times
+# exp(-distance / reach). One pass up the tree and one down.
+.relatives_sum <- function(top, X, reach) {
+  n <- top$n_tip; w <- exp(-top$edge_length / reach)
+  up <- matrix(0, length(top$child) + 1L, ncol(X)); up[seq_len(n), ] <- X
+  for (e in rev(seq_along(top$child))) {
+    up[top$parent[e], ] <- up[top$parent[e], ] + w[e] * up[top$child[e], ]
+  }
+  down <- matrix(0, nrow(up), ncol(X))
+  for (e in seq_along(top$child)) {
+    p <- top$parent[e]; i <- top$child[e]
+    down[i, ] <- w[e] * (down[p, ] + up[p, ] - w[e] * up[i, ])
+  }
+  down[seq_len(n), , drop = FALSE]
 }
 
 # For every value of `near`, the three of `donor` whose value is closest; of

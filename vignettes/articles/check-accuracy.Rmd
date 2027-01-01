@@ -422,7 +422,8 @@ worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were i
 
 The reason is how pigauto makes an interval. Each gap gets its own: the filled value plus or minus 1.96 standard
 errors, on the scale the model works on (for body mass the log scale, so in grams the interval reaches further up than
-down). It grows where less is measured near the gap, but it does not know that some clades vary more than others. So
+down). It grows where less is measured near the gap, and where the errors on hidden values of measured relatives are large, because some
+clades vary more than others. A clade with few or no measured species cannot show that. So
 95% is a target and not a guarantee, and `impute()` gives a message when a whole group of relatives has no measured
 value. [The test results](validation-results.html#prediction-interval-results) give the sizes of this shortfall in
 simulations.

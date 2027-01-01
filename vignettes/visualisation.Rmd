@@ -308,7 +308,7 @@ these 80 birds, and 400 new samples of 80 birds). **The intervals held 96% of th
 480 repeats, and three or more missed in only 7. So this example is an unlucky one, and we keep it because it shows when intervals miss.
 
 The rhea is heavier than its upper limit, and both hummingbirds are lighter than their lower limit. Each interval is made from the standard error
-of that bird. The standard error grows when close relatives are not measured, but it assumes
+of that bird. The standard error grows when close relatives are not measured. Where no relative shows otherwise, it assumes
 that every group of birds evolved at the same rate and that the traits are related in a
 straight line. Rheas and hummingbirds are extreme in size, and we hid their closest
 relatives too. The two hummingbirds also lack a wing length, which would have shown that they are small.

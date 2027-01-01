@@ -1,0 +1,119 @@
+---
+title: "How much phylogenetic signal do your traits have?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{How much phylogenetic signal do your traits have?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Gulls are about as heavy as other gulls. Are they also alike in how far they migrate? **Phylogenetic signal** says how
+much related species resemble each other. pigauto fills gaps from relatives, so a trait with a strong signal is easier to fill.
+
+`trait_signal()` gives one number per trait, **lambda**, from 0 to 1. It works for numbers, counts, yes/no traits and classes.
+
+*For anyone with a trait table and a tree. You need version 0.15.1.9000 or later
+([how to install it](getting-started.html#install-from-github)). The code takes a few seconds.*
+
+## Estimate it
+
+```r
+install.packages("phylolm")   # needed for numbers
+
+library(pigauto)
+data(avonet300, tree300)
+birds <- avonet300
+rownames(birds) <- birds$Species_Key
+
+trait_signal(birds[c("Mass", "Wing.Length", "Migration", "Trophic.Level")], tree300)
+```
+
+The main columns, with lambda rounded:
+
+```
+#>                       trait n_obs   scale parameter estimate     status
+#> 1                      Mass   300     log    lambda     1.00         ok
+#> 2               Wing.Length   300     log    lambda     1.00         ok
+#> 3                 Migration   299 ordinal    lambda     0.89         ok
+#> 4 Trophic.Level = Carnivore   300  binary    lambda     1.00   boundary
+#> 5 Trophic.Level = Herbivore   300  binary    lambda     1.00   boundary
+#> 6  Trophic.Level = Omnivore   300  binary    lambda     0.92         ok
+#> 7 Trophic.Level = Scavenger   300  binary    lambda       NA rare_class
+```
+
+- Near 1: relatives are as alike as the tree predicts if traits change by a random walk along its branches (Brownian motion).
+- Near 0: relatives are no more alike than any two species.
+- In between: the share of the variance between species that follows the tree. At 0.6, 60% follows the tree and 40% does not.
+
+If you know **repeatability** (the intra-class correlation), lambda is the same idea. Repeatability asks how alike two
+measurements of one individual are. Lambda asks how alike relatives are.
+
+## What it means for each kind of trait
+
+| Your trait | What lambda describes | Rows |
+|:--|:--|:--|
+| A number, such as body mass | The number, on the log scale if all values are above zero | one |
+| A count, such as clutch size | The count, like a number | one |
+| Yes/no, such as nocturnal | An unseen trait behind the yes and no | one |
+| Ordered classes, such as resident, partial, full migrant | An unseen trait that the classes cut into steps | one |
+| Classes without an order, such as diet | An unseen trait for each class against all others | one per class |
+
+**Yes/no traits and classes.** Think of an unseen tendency to migrate. Below one point a species stays, above another it leaves. Lambda is that of the
+tendency. It adds the variance that belongs to such a model (1, for a probit model) to the total, as is done for repeatability
+([Nakagawa & Schielzeth 2010](https://doi.org/10.1111/j.1469-185X.2010.00141.x)). So you can compare it between a yes/no trait and a number.
+pigauto uses the same model to fill these traits.
+
+**Classes without an order.** We know of no agreed single number for them. One lambda per class is easy to read: here, whether being an omnivore follows the tree.
+
+**Counts.** A count holds some chance. If the average clutch is 2 eggs, a species easily has 1 or 3 by luck, and this hides the signal. We simulated counts
+for which the trait behind them followed the tree fully (lambda 1), in 300 species:
+
+| Average count | Average lambda of the counts |
+|--:|--:|
+| 2 | 0.24 |
+| 10 | 0.62 |
+| 100 | 0.95 |
+
+So a low lambda of a small count can mean little signal, or much chance. Means over many clutches are better than single counts.
+
+## How far can you trust it?
+
+We simulated traits with a known lambda, 50 to 60 tables for each number of species. Averages, with the standard deviation between tables in brackets:
+
+| Trait | Species | True lambda 0.3 | 0.6 | 0.9 |
+|:--|--:|--:|--:|--:|
+| Number | 150 | 0.24 (0.16) | 0.52 (0.17) | 0.87 (0.07) |
+| Number | 500 | 0.23 (0.15) | 0.55 (0.12) | 0.89 (0.03) |
+| Ordered, four classes | 150 | 0.30 (0.17) | 0.58 (0.14) | 0.88 (0.07) |
+| Ordered, four classes | 500 | 0.28 (0.15) | 0.58 (0.11) | 0.90 (0.04) |
+| Yes/no, half yes | 150 | 0.28 (0.16) | 0.55 (0.17) | 0.83 (0.19) |
+| Yes/no, half yes | 500 | 0.26 (0.15) | 0.56 (0.16) | 0.86 (0.14) |
+| Yes/no, 10% yes | 150 | 0.30 (0.22) | 0.53 (0.24) | 0.72 (0.29) |
+| Yes/no, 10% yes | 500 | 0.23 (0.18) | 0.45 (0.25) | 0.78 (0.27) |
+
+- **One estimate can be far off**, also with 500 species. Read 0.5 as "somewhere in the middle".
+- **Rare classes are the least certain.** With fewer than 10 species in a class, you get no estimate.
+- `boundary` in the column `status` means that lambda sits at 0 or 1, often because the trait has few changes on the tree. Read it as "very low" or "very high".
+
+## What to do with it
+
+- With a high signal, relatives help to fill the gaps. Check how well with [your own data](check-accuracy.html).
+- With a low signal, relatives say little, so the filled values lie near the average, unless [other traits](mixed-types.html) or
+  [covariates](covariates.html) explain the trait.
+- There is no lambda above which filling is safe. Hiding measured values and comparing them with the filled ones tells you more.
+
+You do not need to run `trait_signal()` before `impute()`, which estimates its own lambda for each trait, from all traits together. So its values can differ a
+little from these.
+
+## Details
+
+- Lambda is not heritability within a species. It compares species.
+- Gaps are left out. If whole groups have no measured value, lambda describes the other groups only.
+- Use `log_transform = FALSE` for numbers that you do not want on the log scale, and `trait_types` for codes, for example `c(diet = "categorical")` if diet is coded 1, 2, 3.
+- Versions up to 0.15.1 gave alpha for yes/no traits. `classes = "alpha"` still does. Alpha is read the other way round, and its size depends on the units of the tree.
+
+The methods and references are on the [help page](../reference/trait_signal.html).

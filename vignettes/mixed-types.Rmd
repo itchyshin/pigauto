@@ -286,7 +286,7 @@ probabilities is the better estimate.
 
 By default each gap has its own interval, made from its standard error, so it is wider where less
 is measured near the gap. It aims to be right 95% of the time if the group around the gap evolved
-like the rest of the tree. In a group that varies more than the others, it can be too narrow.
+like the rest of the tree. In a group that varies more than the others, it is widened if enough of its species are measured.
 
 The scores for binary and categorical traits are not standard errors. You can use
 them to rank predictions from firm to doubtful, but not to build an interval.

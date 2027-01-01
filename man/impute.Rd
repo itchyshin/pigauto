@@ -334,11 +334,13 @@ about a curve); and all groups of species vary at about the same rate. A whole g
 no measured value cannot show its rate, and a message names the trait.
 
 \strong{Intervals can be too narrow} for very small tables, for deep species in trees with tips at different
-depths (e.g., fossils), for proportions of exactly 0 or 1, and for clades that vary more than the rest.
+depths (e.g., fossils), for proportions of exactly 0 or 1, and for clades that vary more than the rest
+and have few measured species.
 For numbers, see
 \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results}{the results}.
 pigauto hides some measured cells the way the gaps are, predicts them, and widens the standard errors
-where their errors are larger than the model says (never narrower; filled values do not change; with
+where their errors are larger than the model says, also in a group of relatives that varies more than the
+rest (never narrower; filled values do not change; with
 several rows per species only for species with no measured row of the trait). Even then, 95\% intervals
 held 91 to 92.5\% of hidden values in tables of 300 to 1,000 species with gaps that depend steeply on a
 trait or curved relations, and less for some traits. Gaps in whole groups of species are hardest.

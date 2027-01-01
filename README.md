@@ -244,8 +244,8 @@ Not all the way. By default each gap gets its own interval, which is wider where
 ([a few cases](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration) get one width for all gaps of a trait). In
 simulations with 100 species (120 to 200 tables per setting), 95% intervals for whole missing clades (a branch with
 all its species) held 95% of the hidden values. For counts they can hold more, because their limits are whole
-numbers. The width does not know that some clades vary more than others: with one clade twice as variable, the
-intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 times as fast was covered about 70%
+numbers. Because some clades vary more than others, intervals are widened in a clade whose measured species show it. With one clade twice as
+variable, they held about 90% there in tables of 500 species, 84% with 150 and 79% with 60. A missing clade that had evolved 4 times as fast was covered about 70%
 of the time. To check your own data, hide whole species or clades with `cross_validate()`
 ([how](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 

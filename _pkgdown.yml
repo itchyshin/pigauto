@@ -57,6 +57,8 @@ navbar:
         - text: "Check"
         - text: "Check your own predictions"
           href: articles/check-accuracy.html
+        - text: "Phylogenetic signal"
+          href: articles/phylogenetic-signal.html
         - text: "Plots of gaps and predictions"
           href: articles/visualisation.html
         - text: "---------"
@@ -124,6 +126,7 @@ articles:
     desc: "Find out how wrong the filled values are in your own table."
     contents:
       - articles/check-accuracy
+      - articles/phylogenetic-signal
       - visualisation
 
   - title: "Add information"

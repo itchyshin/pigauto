@@ -26,7 +26,7 @@ you need to run. The results are for version 0.14.0 or a development version sho
 | Question | Answer |
 |:--|:--|
 | How close are the filled values? | Close when a trait follows the tree strongly. Related traits help too. With neither, no better than the mean or the commonest class. [Accuracy](#accuracy-results) |
-| Do 95% intervals hold 95% of the values? | On average, yes, also when whole groups are missing. Not in very small tables, or in a group that evolves faster than the rest. [Intervals](#prediction-interval-results) |
+| Do 95% intervals hold 95% of the values? | On average, yes, also when whole groups are missing. Not in very small tables, or in a group that evolves faster than the rest and has few measured species. [Intervals](#prediction-interval-results) |
 | Can I trust a regression on the completed data sets? | For numbers, 95% intervals held the true slope about 95% of the time in our simulations. Slopes on filled classes come out too close to zero, above all when traits follow the tree very closely. [Regression](#inferential-results) |
 | Does the neural network help? | When a trait follows a curve in another trait or in a covariate, or covariates act together. With straight relations, no. [Network results](gnn-architecture.html#new-network-results) |
 
@@ -87,7 +87,7 @@ These averages do not promise 95% for your data. We know of these weak points, f
 
 | Where | 95% intervals held |
 |:--|:--|
-| A group of species that varies twice as much as the rest | 75% in that group, 98% elsewhere |
+| A group of species that varies twice as much as the rest | In that group: 79% in tables of 60 species, 84% with 150, 90% with 500, 93% with 2,000 |
 | A whole missing group that evolved 4 times as fast | about 70% |
 | Very small tables (two traits, scattered gaps) | 84% with 6 species, 90% with 12, 92% with 20, 94% with 40, 95% with 60 |
 | Trees with fossils, whole groups missing, and a variance that grows with depth | 81% to 89% for the deepest species |

@@ -126,8 +126,8 @@ interval
 
 The interval is a range that should hold the true mass about 95 times in 100. It is this gap's own
 interval: the filled value plus or minus 1.96 standard errors, on the log scale for mass. So it is
-wider for a species with few measured relatives. It assumes that the group around the species
-evolved at the same rate as the rest of the tree, so treat 95% as a target ([what we found in
+wider for a species with few measured relatives. Unless measured relatives show otherwise, it assumes that the group around
+the species evolved at the same rate as the rest of the tree, so treat 95% as a target ([what we found in
 simulations](validation-results.html#prediction-interval-results)) and check it with your own hidden values ([how](check-accuracy.html)).
 
 ```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.6, fig.alt=paste0("Two labelled rows on a log scale of body mass in grams. The measured mass, ", round(measured_mass), " g, is a triangle. The imputed mass, ", round(completed$Mass[target]), " g, is a circle with a 95 percent interval from ", round(interval$lower_g), " to ", round(interval$upper_g), " g. The measured mass is ", if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside", " that interval.")}

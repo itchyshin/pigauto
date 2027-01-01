@@ -347,7 +347,19 @@ The fit also gives a standard error, which includes a part for not knowing the c
 []{#wider-standard-errors}**Wider standard errors where the model errs more.** For number traits with one row per species, `impute()` takes one more step. It hides measured values in the
 same pattern as your gaps, predicts them, and compares the squared errors with what the model expects. Where the errors are larger, for species like those
 with gaps, it multiplies the standard errors of the gaps by a factor. The factor also replaces 1.96 by a slightly larger *t* quantile, so it is a little above 1 even when the
-model is right. It is never below 1, small penalties pull it towards 1, and the filled values do not change. The draws of `multi_impute()` are not
+model is right.
+
+Some groups of species vary more than others, so the factor can also differ along the tree. pigauto divides each squared error by what the steps so far expect.
+For a gap $g$ it then takes a weighted mean of these ratios $r_i$ over the hidden measured species $i$:
+
+$$v_g = \frac{c + \sum_i e^{-d_{gi}/h}\, r_i}{c + \sum_i e^{-d_{gi}/h}}$$
+
+Here $d_{gi}$ is the distance along the tree, so close relatives count most, and the standard error is multiplied by $\sqrt{v_g}$ if $v_g$ is above 1. The constant $c$
+pulls $v_g$ towards 1 where few relatives are measured. The reach $h$ and $c$ are those, out of 16 pairs, that predict each squared error best from the others. This step is left out
+when it predicts little better than one factor for all (less than 5 units of log-likelihood), or when fewer than 20 errors are at hand. So a group shows that it varies more only if enough of
+its species are measured.
+
+No factor is below 1, small penalties pull them towards 1, and the filled values do not change. The draws of `multi_impute()` are not
 widened, and the default model for several rows per species has no such step.
 
 A trait with one class only, a trait with too few measured values, and a composition with too few complete rows
