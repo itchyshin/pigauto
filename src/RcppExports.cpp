@@ -530,6 +530,20 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// relatives_sum_cpp
+Rcpp::NumericMatrix relatives_sum_cpp(Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector weight, Rcpp::NumericMatrix x);
+RcppExport SEXP _pigauto_relatives_sum_cpp(SEXP parentSEXP, SEXP childSEXP, SEXP weightSEXP, SEXP xSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type weight(weightSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type x(xSEXP);
+    rcpp_result_gen = Rcpp::wrap(relatives_sum_cpp(parent, child, weight, x));
+    return rcpp_result_gen;
+END_RCPP
+}
 // tree_reml2_cpp
 Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
 RcppExport SEXP _pigauto_tree_reml2_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
@@ -716,6 +730,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_walk_cpp", (DL_FUNC) &_pigauto_tree_walk_cpp, 12},
     {"_pigauto_ep_sweeps_many_cpp", (DL_FUNC) &_pigauto_ep_sweeps_many_cpp, 20},
     {"_pigauto_tree_target_curve_cpp", (DL_FUNC) &_pigauto_tree_target_curve_cpp, 3},
+    {"_pigauto_relatives_sum_cpp", (DL_FUNC) &_pigauto_relatives_sum_cpp, 4},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},

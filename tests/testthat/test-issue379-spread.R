@@ -130,3 +130,24 @@ test_that("a group that varies more gets wider intervals, and no table without o
   expect_true(all(f >= 1))
   expect_identical(.clade_spread(top, 1:19, big[1:19]), rep(1, 600))   # too few to tell
 })
+
+test_that("the compiled sums over relatives match all pairs and leave the tip itself out", {
+  withr::local_seed(425)
+  for (n in c(4L, 16L, 32L)) for (star in c(FALSE, TRUE)) {
+    tree <- if (star) ape::stree(n, type = "star") else ape::rtree(n)
+    if (star) tree$edge.length <- runif(n, 0.5, 1)
+    top <- .tree2_topology(tree)
+    x <- matrix(rnorm(n * 3L), n)
+    D <- ape::cophenetic.phylo(top$tree)[top$tree$tip.label, top$tree$tip.label]
+    for (reach in c(0.05, 0.25, 2)) {
+      W <- exp(-D / reach); diag(W) <- 0
+      expect_lt(max(abs(.relatives_sum(top, x, reach) - unname(W %*% x))), 1e-12)
+    }
+    # a value of one tip alone does not reach its own sum
+    one <- matrix(c(1, numeric(n - 1L)))
+    expect_lt(abs(.relatives_sum(top, one, 2)[1L]), 1e-14)
+  }
+  top <- .tree2_topology(ape::rtree(5))
+  expect_error(relatives_sum_cpp(top$parent, top$child[-1L], top$edge_length, matrix(0, 5L)), "Invalid tree")
+  expect_error(relatives_sum_cpp(top$parent + 100L, top$child, top$edge_length, matrix(0, 5L)), "Invalid tree")
+})

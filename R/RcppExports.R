@@ -105,6 +105,10 @@ tree_target_curve_cpp <- function(plan, v, h = 1e-5) {
     .Call(`_pigauto_tree_target_curve_cpp`, plan, v, h)
 }
 
+relatives_sum_cpp <- function(parent, child, weight, x) {
+    .Call(`_pigauto_relatives_sum_cpp`, parent, child, weight, x)
+}
+
 tree_reml2_cpp <- function(y, A, E, parent, child, edge, depth, predict) {
     .Call(`_pigauto_tree_reml2_cpp`, y, A, E, parent, child, edge, depth, predict)
 }
