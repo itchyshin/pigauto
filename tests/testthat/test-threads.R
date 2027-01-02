@@ -543,6 +543,35 @@ test_that("torch first used during the call is limited and put back", {
   expect_null(.thread_state$torch)
 })
 
+test_that("the network trains with the threads of the call: at most 2 by default, 1 on request, and put back", {
+  testthat::skip_on_cran()
+  skip_if_no_libtorch()
+  testthat::skip_if(.torch_once(), "torch takes a number only once here")
+  local_no_limits(8L)
+  before <- torch::torch_get_num_threads()
+  withr::defer(torch::torch_set_num_threads(before))
+  torch::torch_set_num_threads(4L)
+  testthat::skip_if(.resolve_threads()$n < 2L, "this session is limited to 1 thread")
+  d <- small_data()
+  seen <- integer(0); train <- .train_column_nets
+  testthat::local_mocked_bindings(.train_column_nets = function(...) {
+    seen <<- c(seen, torch::torch_get_num_threads())
+    train(...)
+  }, .package = "pigauto")
+  run <- function(threads = NULL) suppressWarnings(suppressMessages(
+    impute(d$traits, d$tree, gnn = TRUE, epochs = 20L, threads = threads, seed = 1, verbose = FALSE)))
+  run()
+  expect_equal(unique(seen), 2)
+  expect_equal(torch::torch_get_num_threads(), 4)
+  seen <- integer(0); run(1L)
+  expect_equal(unique(seen), 1)
+  expect_equal(torch::torch_get_num_threads(), 4)
+  # also after an error during training
+  testthat::local_mocked_bindings(.train_column_nets = function(...) stop("broken"), .package = "pigauto")
+  expect_error(run(), "broken")
+  expect_equal(torch::torch_get_num_threads(), 4)
+})
+
 # ---- every exported function -------------------------------------------------
 
 test_that("every exported function is either guarded or listed as not needing it", {
