@@ -216,9 +216,9 @@ NULL
   # of its own (cut_scale), at its most likely value (fit_cuts()). Tied to
   # the fitted variance it would be too wide: relatives are alike, so the rows differ
   # less from each other than that variance says.
-  own_scale <- thr & !unit & vapply(seq_len(K), function(j) thr[j] && length(unique(cuts[[j]])) > 1L, TRUE)
+  own_scale <- thr & (!unit | isTRUE(getOption("pigauto.trial_cuts"))) & vapply(seq_len(K), function(j) thr[j] && length(unique(cuts[[j]])) > 1L, TRUE)
   own_scale <- own_scale & seq_len(K) %in% u_col
-  cuts_set <- FALSE
+  cuts_set <- any(own_scale) && all(unit[thr])
   rescale_cuts <- function(par) {
     follow <- thr & !unit & !(own_scale & cuts_set)
     if (!any(follow)) return(invisible())
