@@ -313,13 +313,16 @@ How each type of trait enters:
 | Continuous | Its natural logarithm when all measured values are above 0 (the default, `log_transform = TRUE`), otherwise the value itself. Then standardised |
 | Count, proportion | log(1 + x) for a count, logit for a proportion. Then standardised |
 | Yes/no | A liability $\eta$ with a cut at 0: the class is "yes" when $\eta$ is above it |
-| Ordered classes | A liability with cuts taken from how common the classes are |
+| Ordered classes, $K$ of them | A liability with $K - 1$ cuts. The distances between them are estimated from the data |
 | Unordered, $K$ classes | $K - 1$ liabilities, each with a cut at 0, for $K - 1$ steps: the commonest class or not; if not, the second or not; and so on |
 | Count with many zeros | A yes/no column for "not zero" and a number column for the size |
 | Composition of $K$ parts | $K - 1$ columns of log-ratios |
 
 With one row per species, the total variance of a liability is fixed at 1. With several rows, the variance within a species is fixed at 1 instead. A liability is never measured: only the interval that holds it
-is known. pigauto handles this with an approximation called expectation propagation. Each measured class is replaced by a normal value, chosen so
+is known. An ordered trait with $K$ classes has $K - 1$ cut points. Only the distances between them matter, because the mean of the liability is free, so the first one is a
+reference and the others are estimated (Hadfield & Nakagawa, 2010; Mizuno et al., 2025).
+
+pigauto handles liabilities with an approximation called expectation propagation. Each measured class is replaced by a normal value, chosen so
 that, together with what the rest of the data say, it gives the same mean and variance as the class itself would. This is repeated until the normal
 values stop changing. The probabilities of an unordered trait come from its correlated steps by a further approximation (Mendell & Elston, 1974).
 
@@ -717,6 +720,9 @@ The papers below describe the general methods. They did not test pigauto.
 - Gilmour, A. R., Thompson, R., & Cullis, B. R. (1995). *Average information REML: an efficient algorithm for
   variance parameter estimation in linear mixed models.* Biometrics, 51(4), 1440–1450.
   [https://doi.org/10.2307/2533274](https://doi.org/10.2307/2533274).
+- Hadfield, J. D., & Nakagawa, S. (2010). *General quantitative genetic methods for comparative biology: phylogenies,
+  taxonomies and multi-trait models for continuous and categorical characters.* Journal of Evolutionary Biology, 23(3), 494–508.
+  [https://doi.org/10.1111/j.1420-9101.2009.01915.x](https://doi.org/10.1111/j.1420-9101.2009.01915.x).
 - Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., & Wasserman, L.
   (2018). *Distribution-Free Predictive Inference for Regression.*
   Journal of the American Statistical Association, 113(523), 1094–1111.
@@ -726,6 +732,9 @@ The papers below describe the general methods. They did not test pigauto.
 - Meyer, K. (2016). *Simple Penalties on Maximum-Likelihood Estimates of Genetic Parameters to Reduce
   Sampling Variation.* Genetics, 203(4), 1885–1900.
   [https://doi.org/10.1534/genetics.115.186114](https://doi.org/10.1534/genetics.115.186114).
+- Mizuno, A., Drobniak, S. M., Williams, C., Lagisz, M., & Nakagawa, S. (2025). *Promoting the use of phylogenetic
+  multinomial generalised mixed-effects model to understand the evolution of discrete traits.* Journal of Evolutionary
+  Biology, 38(12), 1699–1715. [https://doi.org/10.1093/jeb/voaf116](https://doi.org/10.1093/jeb/voaf116).
 - Pagel, M. (1999). *Inferring the historical patterns of biological
   evolution.* Nature, 401, 877–884.
   [https://doi.org/10.1038/44766](https://doi.org/10.1038/44766).

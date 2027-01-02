@@ -206,9 +206,15 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
       a <- run(ep_sweeps_r, par, set[[1L]], set[[2L]], set[[3L]], near); b <- run(ep_sweeps_cpp, par, set[[1L]], set[[2L]], set[[3L]], near)
       expect_identical(b$passes, a$passes); expect_identical(is.null(b$nll), is.null(a$nll)); expect_identical(b$error, "")
       hit <- hit + !is.null(a$nll)
+      # (where a change of 4e-16 in the start moves the R code itself, rounding decides the digits: nothing to compare)
+      if (set[[1L]] > 5L) {
+        moved <- vapply(c(-1, 1), function(up) max(abs(run(ep_sweeps_r, par, set[[1L]], set[[2L]], set[[3L]], near,
+          tau = 1 + 4e-16 * up * rep_len(c(-1, 0, 1, 1), length(cell)))$tau - a$tau)) / mean(abs(a$tau)), 0)
+        if (max(moved) > 1e-9) next
+      }
       expect_equal(b$nll, a$nll, tolerance = 1e-10); expect_equal(b$grad_A, a$grad_A, tolerance = 1e-7); expect_equal(b$grad_E, a$grad_E, tolerance = 1e-7)
       # (a site that says next to nothing has a precision near 0 and a value that rounding moves: the two together are compared)
-      # (After 100 passes that never settle, a change of 4e-16 in the start moves the sites of the R code itself by 18%; such sites are not used.)
+      # (Sites that never settle are not used.)
       if (!is.null(a$nll) || set[[1L]] <= 5L) {
         compared <- compared + 1L
         expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
