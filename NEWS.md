@@ -6,6 +6,10 @@
 - `trait_signal()` now works for all trait types and gives the same measure for each: lambda, from 0 to 1. For yes/no and ordered traits it is the lambda of the unseen trait behind the classes. A factor without an
   order gets one lambda per class. Yes/no traits had another measure before, alpha, which could not be compared with lambda; `classes = "alpha"` still gives it
   ([#419](https://github.com/itchyshin/pigauto/issues/419)).
+- Ordered traits with three or more classes, one row per species: the cut points between the classes are now estimated from the data, as in the threshold model
+  ([Hadfield & Nakagawa 2010](https://doi.org/10.1111/j.1420-9101.2009.01915.x); [Mizuno et al. 2025](https://doi.org/10.1093/jeb/voaf116)). Before, they came from how common each class is, as if species were unrelated. They were
+  too far apart, and lambda was too low: 0.59 on average for a true 0.7 in simulated tables, now 0.65. Filled classes are right a little more often. For migration in 9,993 birds it is 83.0% of hidden
+  values, from 82.5%. Tables with several rows per species already worked this way.
 - New page [How much phylogenetic signal do your traits have?](https://itchyshin.github.io/pigauto/articles/phylogenetic-signal.html).
 
 # pigauto 0.15.1

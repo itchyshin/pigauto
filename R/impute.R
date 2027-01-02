@@ -221,7 +221,8 @@
 #' @section One joint model for all traits:
 #'   By default one model fills all traits together. Each trait has a part that follows the tree and a part
 #'   that does not, and both can be correlated between traits; each trait has its own tree signal (lambda).
-#'   A class or a count of zero is a cut of an unseen numeric trait. The model is fitted by restricted
+#'   A class or a count of zero is a cut of an unseen numeric trait. The distances between the cut points of an
+#'   ordered trait are estimated from the data. The model is fitted by restricted
 #'   maximum likelihood with weak priors, which keep tree signals and correlations away from extremes (with
 #'   few species they pull correlations a little); see
 #'   [why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).

@@ -92,7 +92,8 @@ speed379 <- function() {
 
 test_that("fills stay the same when only the speed changes", {
   # Fills of the first hidden cells, taken when the prior of the correlations
-  # got weights for the direction of each pair. They change when the model or its
+  # got weights for the direction of each pair (mix: when the cut points of an
+  # ordered trait were fitted). They change when the model or its
   # priors are changed on purpose; then take them from the new model.
   s <- speed379()
   num <- .joint_pmm_tree(s$num, s$tree)
@@ -102,10 +103,10 @@ test_that("fills stay the same when only the speed changes", {
                             -0.8764056, 0.4034902, 0.229715), tolerance = 1e-4)
   expect_equal(sqrt(num$var[h]), c(0.6200655, 0.6938416, 0.6383598, 0.4521884, 0.458365,
                                    0.5881334, 0.6230564, 0.5222771), tolerance = 1e-3)
-  expect_equal(mix$mu[h], c(0.187473, 1.192505, 0.3845327, -0.4787466, -0.02323314,
-                            -1.027325, 0.3588555, -0.5076497), tolerance = 1e-4)
-  expect_equal(sqrt(mix$var[h]), c(0.6317043, 0.6724539, 0.6543794, 0.6123461, 0.5898752,
-                                   0.8615402, 0.9417108, 0.6795263), tolerance = 5e-3)
+  expect_equal(mix$mu[h], c(0.1850796, 1.192355, 0.3873434, -0.4789794, -0.02169264,
+                            -1.027482, 0.3614552, -0.4970571), tolerance = 1e-4)
+  expect_equal(sqrt(mix$var[h]), c(0.6311093, 0.6712631, 0.6541562, 0.6114348, 0.5896966,
+                                   0.8621052, 0.9426669, 0.6828189), tolerance = 5e-3)
 })
 
 test_that("the variance of the fills carries the uncertainty of the covariances", {

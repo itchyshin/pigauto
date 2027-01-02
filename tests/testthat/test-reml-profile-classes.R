@@ -25,8 +25,8 @@ class_table <- function(n, seed, C = 2L) {
 test_that("the EP evidence is close to direct integration for one trait", {
   for (C in 2:3) {
     s <- class_table(8L, 3L, C); L <- s$L[, "a", drop = FALSE]
-    en <- .joint_pmm_tree(L, s$tree, cuts = s$cuts[2L])$engine
-    ct <- c(-Inf, s$cuts[[2L]], Inf)
+    f <- .joint_pmm_tree(L, s$tree, cuts = s$cuts[2L]); en <- f$engine
+    ct <- c(-Inf, f$cuts[[1L]], Inf)                     # (with three classes their distance is fitted)
     for (l in c(0.02, 0.5, 0.95)) {
       set.seed(1)
       want <- orthant_exact(ct[L[, 1]], ct[L[, 1] + 1], l * s$R + (1 - l) * diag(8L))

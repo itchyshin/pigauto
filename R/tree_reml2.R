@@ -49,7 +49,7 @@ NULL
 # ordered classes, one class against the rest) reports only the interval
 # between two cut points that holds its latent value. Its latent scale is
 # fixed by Sigma_phy[kk] + Sigma_res[kk] = 1; its mean is free; its cut points
-# are given (`cuts`; 0 for yes/no).
+# start at `cuts` (0 for yes/no), and the distances between them are fitted.
 #
 # Fit: restricted likelihood with the compiled tree pass and its exact
 # scores. The class information enters by expectation propagation: each
@@ -90,7 +90,8 @@ NULL
 # columns. Rows are matched to the tree by row names when these are the tip
 # labels; otherwise they are taken to be in tip order.
 # cuts: NULL (all measured) or a list with one entry per column: NULL for a
-# measured trait, the C - 1 increasing cut points for a threshold trait.
+# measured trait, the C - 1 increasing cut points for a threshold trait. With
+# values in three or more classes the distances between them are fitted (cut_at).
 # Sigma, lambda: start values; for threshold traits the start is variance 1.
 # shrink: FALSE keeps the prior of the first fit (no estimated prior).
 # prior_group: optional integer per column; pairs of columns in the same
@@ -108,7 +109,7 @@ NULL
 #   are cut from species value + N(0, within). The repeated rows then fix
 #   the scale, so the variance of the species value is free (not 1), as in a
 #   probit model with a species effect. Cut points other than 0 are given
-#   for a row with total variance 1; their scale is fitted (cut_scale).
+#   for a row with total variance 1; the distances between them are fitted.
 # design: covariates in the mean of every trait; a numeric matrix with one
 #   row per species (row names as in L), without the column of ones. A
 #   factor comes with one column for every level, none left out; the prior of
@@ -189,7 +190,7 @@ NULL
   vw_col <- rep(0, K)
   if (!is.null(within)) vw_col[thr] <- pmax(within[thr], 0)
   unit <- thr & vw_col == 0          # threshold traits with total variance 1
-  u_cell <- u_col <- integer(0); u_lo <- u_hi <- u_mult <- u_vw <- numeric(0)
+  u_cell <- u_col <- u_cls <- integer(0); u_lo <- u_hi <- u_mult <- u_vw <- numeric(0)
   for (j in which(thr)) {
     ct <- c(-Inf, cuts[[j]], Inf); C <- length(ct) - 1L
     if (is.unsorted(cuts[[j]])) return(NULL)
@@ -204,29 +205,41 @@ NULL
     cm[hidden[, j], ] <- 0
     w <- which(cm > 0, arr.ind = TRUE)
     u_cell <- c(u_cell, (j - 1L) * n + w[, 1L]); u_col <- c(u_col, rep(j, nrow(w)))
-    u_lo <- c(u_lo, ct[w[, 2L]]); u_hi <- c(u_hi, ct[w[, 2L] + 1L])
+    u_cls <- c(u_cls, unname(w[, 2L])); u_lo <- c(u_lo, ct[w[, 2L]]); u_hi <- c(u_hi, ct[w[, 2L] + 1L])
     u_mult <- c(u_mult, cm[w]); u_vw <- c(u_vw, rep(vw_col[j], nrow(w)))
   }
   any_site <- length(u_cell) > 0L
   u_cell <- as.integer(u_cell); u_one <- unique(u_cell); u_at <- match(u_cell, u_one)
   u_lo0 <- u_lo; u_hi0 <- u_hi; cut_scale <- rep(1, K)
-  # Cut points of a free-scale trait: given for a row of variance 1. With one
-  # cut point the free mean of the trait takes care of it, so any scale will do and
-  # it follows the fitted variance of a row. With more, their spread is a parameter
-  # of its own (cut_scale), at its most likely value (fit_cuts()). Tied to
-  # the fitted variance it would be too wide: relatives are alike, so the rows differ
-  # less from each other than that variance says.
-  own_scale <- thr & (!unit | isTRUE(getOption("pigauto.trial_cuts"))) & vapply(seq_len(K), function(j) thr[j] && length(unique(cuts[[j]])) > 1L, TRUE)
-  own_scale <- own_scale & seq_len(K) %in% u_col
-  cuts_set <- any(own_scale) && all(unit[thr])
+  # Cut points. Only the distances between them count: a shift of all of them is a
+  # change of the free mean of the trait. So with values in two classes there is
+  # nothing to fit, and the cut point follows the fitted variance of a row (cut_scale). With more
+  # classes the first cut point stays where it is and every distance to the next one is a
+  # parameter, at its most likely value (fit_cuts()), as in the threshold model of
+  # Hadfield & Nakagawa (2010) and Mizuno et al. (2025). Set from the class frequencies
+  # they would be too wide: relatives are alike, so the species differ less from each other than
+  # the variance says. Cut points with no value between them move together.
+  cut_at <- cuts; gap <- vector("list", K)
+  for (j in which(thr)) {
+    seen <- sort(unique(u_cls[u_col == j]))
+    if (length(seen) > 2L) gap[[j]] <- pmin(pmax(findInterval(seq_along(cuts[[j]]), seen), 1L), length(seen) - 1L)
+  }
+  own_cuts <- lengths(gap) > 0L
+  cuts_set <- any(own_cuts) && all(unit[thr])
+  # The limits of the sites from cut_at.
+  place_cuts <- function() for (j in which(own_cuts)) {
+    i <- u_col == j; ct <- c(-Inf, cut_at[[j]], Inf)
+    u_lo[i] <<- ct[u_cls[i]]; u_hi[i] <<- ct[u_cls[i] + 1L]
+  }
   rescale_cuts <- function(par) {
-    follow <- thr & !unit & !(own_scale & cuts_set)
+    follow <- thr & !unit & !(own_cuts & cuts_set)
     if (!any(follow)) return(invisible())
     fc <- factors(par)
     tot <- rowSums(fc$A^2) + rowSums(fc$C^2)
     cut_scale[follow] <<- sqrt(tot + vw_col)[follow]
     cuts_set <<- TRUE
     u_lo <<- u_lo0 * cut_scale[u_col]; u_hi <<- u_hi0 * cut_scale[u_col]
+    for (j in which(own_cuts)) cut_at[[j]] <<- cuts[[j]] * cut_scale[j]
   }
   tau <- nu_s <- numeric(length(u_cell))
   # Site of a row -> what the species value sees: precision 1 / (1/tau + vw).
@@ -237,31 +250,43 @@ NULL
     Y[u_one] <<- v$value; noise[u_one] <<- v$noise
     last <<- NULL
   }
-  # One Newton step for cut_scale, on the likelihood of the classes with what the
-  # rest of the model says about each row held fixed. At the solution its slope is
-  # zero, so the scores of the covariances need no term for it. Returns its size.
-  cut_slope <- NULL
+  # One Newton step for the distances between the cut points, on the likelihood of
+  # the classes with what the rest of the model says about each row held fixed. At the
+  # solution its slope is zero, so the scores of the covariances need no term for
+  # it. Returns its size (largest change of a log distance).
   fit_cuts <- function(m_cav, v_cav) {
-    if (!any(own_scale) || !cuts_set) return(0)
+    if (!any(own_cuts) || !cuts_set) return(0)
     sdv <- sqrt(v_cav + u_vw)
     a <- (u_lo - m_cav) / sdv; b <- (u_hi - m_cav) / sdv
     logZ <- .tn_moments(m_cav, sdv, u_lo, u_hi)$logZ
-    d <- function(z, by) {
-      ok <- is.finite(z); v <- numeric(length(z))
-      v[ok] <- (by / sdv)[ok] * exp(stats::dnorm(z[ok], log = TRUE) - logZ[ok])
-      cbind(v, ifelse(ok, z * by / sdv * v, 0))
+    d <- function(z) {
+      v <- ifelse(is.finite(z), exp(stats::dnorm(z, log = TRUE) - logZ) / sdv, 0)
+      v[!is.finite(v)] <- 0; v
     }
-    lo <- d(a, u_lo0); hi <- d(b, u_hi0)
-    v <- u_mult * cbind(lo[, 1L] - hi[, 1L], hi[, 2L] - lo[, 2L] + (hi[, 1L] - lo[, 1L])^2)
-    v[!is.finite(v)] <- 0
-    v <- rowsum(rbind(v, matrix(0, K, 2L)), c(u_col, seq_len(K)))
-    cut_slope <<- unname(v[, 1L])
-    to <- cut_scale * pmin(pmax(1 - v[, 1L] / pmax(v[, 2L], 1e-8) / cut_scale, 0.8), 1.25)
-    to[!own_scale] <- cut_scale[!own_scale]
-    by <- max(abs(log(to / cut_scale)))
-    cut_scale <<- unname(to)
-    u_lo <<- u_lo0 * cut_scale[u_col]; u_hi <<- u_hi0 * cut_scale[u_col]
-    by
+    dl <- d(a); dh <- d(b)
+    il <- dl^2 - ifelse(is.finite(a), a, 0) * dl / sdv; ih <- dh^2 + ifelse(is.finite(b), b, 0) * dh / sdv
+    size <- 0
+    for (j in which(own_cuts)) {
+      i <- u_col == j; g <- gap[[j]]; G <- max(g); w <- u_mult[i]
+      lo <- c(0L, g, 0L)[u_cls[i]]; hi <- c(0L, g, 0L)[u_cls[i] + 1L]      # (0: no cut point)
+      tot <- function(v, by) { o <- numeric(G); u <- rowsum(v[by > 0L], by[by > 0L]); o[as.integer(rownames(u))] <- u; o }
+      slope <- tot(w * dh[i], hi) - tot(w * dl[i], lo)
+      H <- diag(tot(w * ih[i], hi) + tot(w * il[i], lo), G)
+      two <- lo > 0L & hi > lo
+      off <- tot((w * dl[i] * dh[i])[two], lo[two])
+      for (k in seq_len(G - 1L)) H[k, k + 1L] <- H[k + 1L, k] <- -off[k]
+      # from cut points to distances: cut point k is the first one plus the distances up to k
+      J <- lower.tri(H, diag = TRUE)[, -1L, drop = FALSE] + 0
+      first <- match(seq_len(G), g); last_of <- length(g) + 1L - match(seq_len(G), rev(g))
+      at <- cut_at[[j]]; now <- at[first[-1L]] - at[last_of[-G]]
+      HJ <- crossprod(J, H %*% J)
+      to <- tryCatch(drop(solve(HJ + diag(1e-8 + 1e-8 * diag(HJ), G - 1L), crossprod(J, slope))), error = function(e) numeric(G - 1L))
+      new <- now * pmin(pmax(1 + to / now, 0.8), 1.25)
+      size <- max(size, abs(log(new / now)))
+      cut_at[[j]] <<- at + drop(J %*% (new - now))[g]
+    }
+    place_cuts()
+    size
   }
   new_sites <- function(m_cav, v_cav) {
     vr <- v_cav + u_vw
@@ -577,7 +602,7 @@ NULL
     .still_running()
     fc <- factors(par); A <- fc$A; Sr <- tcrossprod(fc$C)
     # Fixed cut points: the loop below, compiled (src/ep_sweep.cpp)
-    if (!(any(own_scale) && cuts_set) && !isFALSE(getOption("pigauto.ep_compiled"))) {
+    if (!(any(own_cuts) && cuts_set) && !isFALSE(getOption("pigauto.ep_compiled"))) {
       seen <- !is.null(last$mu) && identical(last$par, par)
       r <- ep_damped_cpp(Y, A, Sr, noise, if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1,
                          top$parent, top$child, top$edge_length, top$sqrt_depth, u_cell, u_at, u_one, u_lo, u_hi, u_mult, u_vw,
@@ -1582,7 +1607,7 @@ NULL
   # Class probabilities of the threshold traits.
   prob <- NULL
   if (any(thr)) {
-    for (j in which(thr)) cuts[[j]] <- cuts[[j]] * cut_scale[j]
+    for (j in which(thr)) cuts[[j]] <- if (own_cuts[j]) cut_at[[j]] else cuts[[j]] * cut_scale[j]
     prob <- lapply(which(thr), function(j) {
       ct <- c(-Inf, cuts[[j]], Inf)
       cdf <- vapply(ct, function(x) {

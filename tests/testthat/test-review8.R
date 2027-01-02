@@ -17,12 +17,12 @@ test_that("an ordered trait with repeated rows is fitted at the maximum, for the
     f <- quiet8(.fit_baseline_latent(pd, tr))$fit
     expect_true(f$converged)
     e <- environment(f$engine$pass)
-    # at the most likely spread of the limits: log likelihood of the classes, by hand
-    cav <- e$cavity(e$evaluate(f$engine$par)); sdv <- sqrt(cav$v + e$u_vw); j <- which(e$own_scale)
-    expect_length(j, 1L); at <- e$u_col == j; s0 <- e$cut_scale[j]
-    L <- function(s) sum((e$u_mult * log(pnorm((e$u_hi0 * s - cav$m) / sdv) - pnorm((e$u_lo0 * s - cav$m) / sdv)))[at])
-    top <- optimize(L, s0 * c(0.5, 2), maximum = TRUE, tol = 1e-7)$maximum
-    expect_equal(s0, top, tolerance = 1e-3)
+    # at the most likely distance between the limits: log likelihood of the classes, by hand
+    cav <- e$cavity(e$evaluate(f$engine$par)); sdv <- sqrt(cav$v + e$u_vw); j <- which(e$own_cuts)
+    expect_length(j, 1L); at <- e$u_col == j; s0 <- e$cut_at[[j]]
+    L <- function(s) { ct <- c(-Inf, s0[1], s0[1] + s, Inf); sum((e$u_mult * log(pnorm((ct[e$u_cls + 1L] - cav$m) / sdv) - pnorm((ct[e$u_cls] - cav$m) / sdv)))[at]) }
+    top <- optimize(L, diff(s0) * c(0.5, 2), maximum = TRUE, tol = 1e-7)$maximum
+    expect_equal(diff(s0), top, tolerance = 1e-3)
     expect_lt(max(abs(e$evaluate(f$engine$par)$g)), 0.01)
   }
 })
