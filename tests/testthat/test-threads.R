@@ -583,7 +583,7 @@ test_that("the training opt-in needs 2 threads the call may use, and is otherwis
   lib <- fake_threads()
   testthat::local_mocked_bindings(.torch_once = function() FALSE, .package = "pigauto")
   expect_equal(inside(), c(budget = 2L, train = 0L))                    # not asked for
-  withr::local_options(pigauto.train_threads = 2)
+  withr::local_options(pigauto.train_threads = 2, pigauto.device = "cpu")
   expect_equal(inside(), c(budget = 1L, train = 2L))
   expect_equal(inside(8), c(budget = 1L, train = 2L))                   # never more than 2
   expect_equal(inside(1), c(budget = 1L, train = 0L))                   # a request for 1 stands
@@ -600,8 +600,29 @@ test_that("the training opt-in needs 2 threads the call may use, and is otherwis
   testthat::local_mocked_bindings(.torch_once = function() TRUE, .package = "pigauto")
   expect_equal(inside(), c(budget = 2L, train = 0L))                    # a Mac
   testthat::local_mocked_bindings(.torch_once = function() FALSE, .package = "pigauto")
+  testthat::local_mocked_bindings(.uses_gpu = function() TRUE, .package = "pigauto")
+  expect_equal(inside(), c(budget = 2L, train = 0L))                    # a graphics card
+  testthat::local_mocked_bindings(.uses_gpu = function() FALSE, .package = "pigauto")
   testthat::local_mocked_bindings(isForkedChild = function() TRUE, .package = "parallelly")
   expect_equal(inside(), c(budget = 1L, train = 0L))
+})
+
+test_that("with the opt-in, a first call that loads torch puts torch's own number back", {
+  testthat::skip_on_cran()
+  skip_if_no_libtorch()
+  testthat::skip_if(.torch_once(), "torch takes a number only once here")
+  d <- small_data()
+  own <- new_process(function(lib) torch::torch_get_num_threads(), list())
+  for (device in c("auto", "cpu")) {
+    got <- new_process(function(lib, d, device) {
+      library(pigauto, lib.loc = lib)
+      options(pigauto.train_threads = 2, pigauto.device = device)
+      loaded <- isNamespaceLoaded("torch")
+      suppressWarnings(suppressMessages(impute(d$traits, d$tree, gnn = TRUE, epochs = 20L, seed = 1, verbose = FALSE)))
+      c(loaded = loaded, after = torch::torch_get_num_threads())
+    }, list(d, device))
+    expect_equal(got, c(loaded = 0, after = own), info = device)
+  }
 })
 
 test_that("with the opt-in, impute() has 1 torch thread in every stage and 2 inside the compiled loop", {

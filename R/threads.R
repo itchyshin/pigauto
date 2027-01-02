@@ -137,17 +137,27 @@
 # Experimental: options(pigauto.train_threads = 2). impute(gnn = TRUE) then runs on 1 thread, as with
 # `threads = 1`, except inside the compiled CPU training loop of the columns network, where torch gets 2
 # (.train_column_nets_fast()). Only where the call itself may use 2: not with a limit of 1 from the argument,
-# the session, the process or a fork, and not on a Mac, where torch's number cannot be put back.
+# the session, the process or a fork, not on a Mac, where torch's number cannot be put back, and not where the
+# network trains on a graphics processor.
 .local_train_threads <- function(frame = parent.frame()) {
   want <- getOption("pigauto.train_threads")
   if (is.null(want)) return(invisible(NULL))
   want <- .check_threads(want, "options(pigauto.train_threads)")
-  if (want < 2L || .torch_once() || parallelly::isForkedChild() || .thread_state$budget < 2L) return(invisible(NULL))
+  if (want < 2L || .torch_once() || parallelly::isForkedChild() || .thread_state$budget < 2L || .uses_gpu()) return(invisible(NULL))
   .local_threads(1L, frame = frame)
   old <- .thread_state$train
   .thread_state$train <- 2L
   withr::defer(.thread_state$train <- old, envir = frame)
   invisible(NULL)
+}
+
+# Will the network train on a CUDA card (get_device())? Asking loads torch, so its number is noted and limited
+# first, as at any first use of torch in a call.
+.uses_gpu <- function() {
+  if (identical(getOption("pigauto.device", "auto"), "cpu")) return(FALSE)
+  if (!requireNamespace("torch", quietly = TRUE) || !isTRUE(torch::torch_is_installed())) return(FALSE)
+  .limit_torch()
+  isTRUE(torch::cuda_is_available())
 }
 
 # Called where torch is first used: the guard itself never loads torch.
