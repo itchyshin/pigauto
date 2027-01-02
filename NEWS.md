@@ -1,5 +1,6 @@
 # pigauto 0.15.1.9000
 
+- `impute()` is faster with many species: the sums over relatives behind the wider intervals are now computed in C++. With four traits of birds, no network and one core, the whole call took 1.84 s instead of 2.34 s for 3,000 species and 1.09 s instead of 1.20 s for 1,200. Filled values and standard errors do not change beyond rounding.
 - Intervals are wider where a group of relatives varies more than the rest of the tree. `impute()` already hides measured values to see how large its errors are; it now also looks at where in the tree they
   are large. In the bundled data on 9,993 birds, intervals for the body mass of gulls and auks held 87% of hidden values and now hold 95%
   ([#422](https://github.com/itchyshin/pigauto/issues/422)). Filled values do not change.
