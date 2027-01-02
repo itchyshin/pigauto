@@ -417,7 +417,10 @@ impute <- function(traits, tree, species_col = NULL,
                    ..., ordinal_levels = NULL, threads = NULL) {
   .check_dots(names(list(...)), "impute", fit_pigauto)
   force(traits)
+  # (the opt-in of .local_train_threads() is for an impute() call of the user's own, not one made by pigauto)
+  own_call <- is.null(.thread_state$budget)
   .local_threads(threads)
+  if (own_call && isTRUE(gnn)) .local_train_threads()
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
   if (!is.null(seed)) withr::local_preserve_seed()

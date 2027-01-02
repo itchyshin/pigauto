@@ -14,6 +14,7 @@
 .thread_state <- new.env(parent = emptyenv())
 .thread_state$budget <- NULL   # the number in force, NULL outside a guarded call
 .thread_state$torch <- NULL    # torch's own number, if torch was loaded during the call
+.thread_state$train <- NULL    # torch's number inside the compiled training loop, when impute() opted in
 
 .threads_get <- function() threads_get_cpp()
 .threads_set <- function(omp, blas) invisible(threads_set_cpp(as.integer(omp), as.integer(blas)))
@@ -131,6 +132,32 @@
   if (!is.null(old_torch)) .torch_set(if (state$one_matrix) 1L else budget)
   .threads_set(both, both)
   invisible(budget)
+}
+
+# Experimental: options(pigauto.train_threads = 2). impute(gnn = TRUE), called by the user, then runs on 1 thread, as with
+# `threads = 1`, except inside the compiled CPU training loop of the columns network, where torch gets 2
+# (.train_column_nets_fast()). Only where the call itself may use 2: not with a limit of 1 from the argument,
+# the session, the process or a fork, not on a Mac, where torch's number cannot be put back, and not where the
+# network trains on a graphics processor.
+.local_train_threads <- function(frame = parent.frame()) {
+  want <- getOption("pigauto.train_threads")
+  if (is.null(want)) return(invisible(NULL))
+  want <- .check_threads(want, "options(pigauto.train_threads)")
+  if (want < 2L || .torch_once() || parallelly::isForkedChild() || .thread_state$budget < 2L || .uses_gpu()) return(invisible(NULL))
+  .local_threads(1L, frame = frame)
+  old <- .thread_state$train
+  .thread_state$train <- 2L
+  withr::defer(.thread_state$train <- old, envir = frame)
+  invisible(NULL)
+}
+
+# Will the network train on a CUDA card (get_device())? Asking loads torch, so its number is noted and limited
+# first, as at any first use of torch in a call.
+.uses_gpu <- function() {
+  if (identical(getOption("pigauto.device", "auto"), "cpu")) return(FALSE)
+  if (!requireNamespace("torch", quietly = TRUE) || !isTRUE(torch::torch_is_installed())) return(FALSE)
+  .limit_torch()
+  isTRUE(torch::cuda_is_available())
 }
 
 # Called where torch is first used: the guard itself never loads torch.

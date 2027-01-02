@@ -668,3 +668,29 @@ Rcpp::List tree_target_curve_cpp(SEXP plan, Rcpp::NumericVector v, double h = 1e
   Rcpp::NumericVector sc_(sc.begin(), sc.end());
   return Rcpp::List::create(Rcpp::_["ok"] = true, Rcpp::_["D"] = D, Rcpp::_["R"] = R, Rcpp::_["A"] = A, Rcpp::_["E"] = E, Rcpp::_["scores"] = sc_);
 }
+
+// The sums of .relatives_sum() (R/joint_latent_baseline.R): for every tip, the rows of x of all other tips,
+// each times the product of the branch weights on the path between the two. One pass up the tree and one
+// down. parent and child are the edges of a tree in cladewise order (.tree2_topology()), nodes numbered from 1
+// with the tips first; x has one row per tip; weight is one number per edge.
+// [[Rcpp::export]]
+Rcpp::NumericMatrix relatives_sum_cpp(Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                                      Rcpp::NumericVector weight, Rcpp::NumericMatrix x) {
+  const int n = x.nrow(), m = x.ncol(), edges = parent.size(), nodes = edges + 1;
+  if (child.size() != edges || weight.size() != edges || n > nodes) Rcpp::stop("Invalid tree");
+  for (int e = 0; e < edges; ++e)
+    if (parent[e] < 1 || parent[e] > nodes || child[e] < 1 || child[e] > nodes) Rcpp::stop("Invalid tree");
+  Rcpp::NumericMatrix out(n, m);
+  std::vector<double> up(nodes), down(nodes);
+  for (int j = 0; j < m; ++j) {
+    std::fill(up.begin(), up.end(), 0.0); std::fill(down.begin(), down.end(), 0.0);
+    for (int i = 0; i < n; ++i) up[i] = x(i, j);
+    for (int e = edges - 1; e >= 0; --e) up[parent[e] - 1] += weight[e] * up[child[e] - 1];
+    for (int e = 0; e < edges; ++e) {
+      const int i = child[e] - 1, p = parent[e] - 1;
+      down[i] = weight[e] * (down[p] + up[p] - weight[e] * up[i]);
+    }
+    for (int i = 0; i < n; ++i) out(i, j) = down[i];
+  }
+  return out;
+}

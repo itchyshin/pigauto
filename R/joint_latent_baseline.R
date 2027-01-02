@@ -682,19 +682,9 @@
 }
 
 # For every tip the sum of the rows of X over the other tips, each times
-# exp(-distance / reach). One pass up the tree and one down.
+# exp(-distance / reach). One pass up the tree and one down (src/tree_fast.cpp).
 .relatives_sum <- function(top, X, reach) {
-  n <- top$n_tip; w <- exp(-top$edge_length / reach)
-  up <- matrix(0, length(top$child) + 1L, ncol(X)); up[seq_len(n), ] <- X
-  for (e in rev(seq_along(top$child))) {
-    up[top$parent[e], ] <- up[top$parent[e], ] + w[e] * up[top$child[e], ]
-  }
-  down <- matrix(0, nrow(up), ncol(X))
-  for (e in seq_along(top$child)) {
-    p <- top$parent[e]; i <- top$child[e]
-    down[i, ] <- w[e] * (down[p, ] + up[p, ] - w[e] * up[i, ])
-  }
-  down[seq_len(n), , drop = FALSE]
+  relatives_sum_cpp(top$parent, top$child, exp(-top$edge_length / reach), X)
 }
 
 # For every value of `near`, the three of `donor` whose value is closest; of

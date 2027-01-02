@@ -224,6 +224,13 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
     flags(plan$binary), one(any(plan$binary)), plan$cat_start, plan$cat_len, one(as.integer(layers)),
     if (is.null(t_obs_to_sp)) index(0L) else t_obs_to_sp - 1L,
     one(if (layers && !is.null(t_obs_to_sp)) as.integer(t_D_sq$size(1)) else 0L), if (layers) t_D_sq else empty, one(as.integer(heads)))
+  # (the opt-in of .local_train_threads(): 2 torch threads for the loop below only; without graph layers, as tested)
+  two <- .thread_state$train
+  if (!is.null(two) && layers == 0L && t_X$device$type == "cpu" && !parallelly::isForkedChild()) {
+    old <- .torch_get()
+    withr::defer(.torch_set(old))
+    .torch_set(two)
+  }
   history <- .no_losses(); done <- 0L; total <- length(rates); steps <- 10L
   while (done < total) {
     # (a call cannot be interrupted, so it is kept to about 2 seconds, where a step is shorter than that)
