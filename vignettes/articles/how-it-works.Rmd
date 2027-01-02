@@ -720,16 +720,21 @@ The papers below describe the general methods. They did not test pigauto.
 - Gilmour, A. R., Thompson, R., & Cullis, B. R. (1995). *Average information REML: an efficient algorithm for
   variance parameter estimation in linear mixed models.* Biometrics, 51(4), 1440–1450.
   [https://doi.org/10.2307/2533274](https://doi.org/10.2307/2533274).
+- Hadfield, J. D., & Nakagawa, S. (2010). *General quantitative genetic methods for comparative biology: phylogenies,
+  taxonomies and multi-trait models for continuous and categorical characters.* Journal of Evolutionary Biology, 23(3), 494–508.
+  [https://doi.org/10.1111/j.1420-9101.2009.01915.x](https://doi.org/10.1111/j.1420-9101.2009.01915.x).
 - Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., & Wasserman, L.
   (2018). *Distribution-Free Predictive Inference for Regression.*
   Journal of the American Statistical Association, 113(523), 1094–1111.
   [https://doi.org/10.1080/01621459.2017.1307116](https://doi.org/10.1080/01621459.2017.1307116).
 - Mendell, N. R., & Elston, R. C. (1974). *Multifactorial Qualitative Traits: Genetic Analysis and Prediction of Recurrence Risks.* Biometrics, 30(1), 41–57.
-- Mizuno, A., Drobniak, S. M., Williams, C., Lagisz, M., & Nakagawa, S. (2025). *Promoting the use of phylogenetic multinomial generalised mixed-effects model to understand the evolution of discrete traits.* Journal of Evolutionary Biology, 38(12), 1699–1715.
   [https://doi.org/10.2307/2529616](https://doi.org/10.2307/2529616).
 - Meyer, K. (2016). *Simple Penalties on Maximum-Likelihood Estimates of Genetic Parameters to Reduce
   Sampling Variation.* Genetics, 203(4), 1885–1900.
   [https://doi.org/10.1534/genetics.115.186114](https://doi.org/10.1534/genetics.115.186114).
+- Mizuno, A., Drobniak, S. M., Williams, C., Lagisz, M., & Nakagawa, S. (2025). *Promoting the use of phylogenetic
+  multinomial generalised mixed-effects model to understand the evolution of discrete traits.* Journal of Evolutionary
+  Biology, 38(12), 1699–1715. [https://doi.org/10.1093/jeb/voaf116](https://doi.org/10.1093/jeb/voaf116).
 - Pagel, M. (1999). *Inferring the historical patterns of biological
   evolution.* Nature, 401, 877–884.
   [https://doi.org/10.1038/44766](https://doi.org/10.1038/44766).
