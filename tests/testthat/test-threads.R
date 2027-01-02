@@ -572,6 +572,89 @@ test_that("the network trains with the threads of the call: at most 2 by default
   expect_equal(torch::torch_get_num_threads(), 4)
 })
 
+# ---- the opt-in: 1 thread, and 2 inside the compiled training loop ------------
+
+test_that("the training opt-in needs 2 threads the call may use, and is otherwise left out", {
+  inside <- function(threads = NULL) {
+    .local_threads(threads)
+    .local_train_threads()
+    c(budget = .thread_state$budget, train = .thread_state$train %||% 0L)
+  }
+  lib <- fake_threads()
+  testthat::local_mocked_bindings(.torch_once = function() FALSE, .package = "pigauto")
+  expect_equal(inside(), c(budget = 2L, train = 0L))                    # not asked for
+  withr::local_options(pigauto.train_threads = 2)
+  expect_equal(inside(), c(budget = 1L, train = 2L))
+  expect_equal(inside(8), c(budget = 1L, train = 2L))                   # never more than 2
+  expect_equal(inside(1), c(budget = 1L, train = 0L))                   # a request for 1 stands
+  expect_null(.thread_state$train)
+  expect_equal(c(lib$omp, lib$blas), c(8L, 8L))
+  expect_error((function() { .local_threads(); .local_train_threads(); stop("broken") })(), "broken")
+  expect_null(.thread_state$train)
+  for (limit in list(list(pigauto.max_threads = 1), list(mc.cores = 1))) {
+    withr::with_options(limit, expect_equal(inside(), c(budget = 1L, train = 0L)))
+  }
+  lib$blas <- 1L                                                        # the session is set to 1
+  expect_equal(inside(), c(budget = 1L, train = 0L))
+  lib$blas <- 8L
+  testthat::local_mocked_bindings(.torch_once = function() TRUE, .package = "pigauto")
+  expect_equal(inside(), c(budget = 2L, train = 0L))                    # a Mac
+  testthat::local_mocked_bindings(.torch_once = function() FALSE, .package = "pigauto")
+  testthat::local_mocked_bindings(isForkedChild = function() TRUE, .package = "parallelly")
+  expect_equal(inside(), c(budget = 1L, train = 0L))
+})
+
+test_that("with the opt-in, impute() has 1 torch thread in every stage and 2 inside the compiled loop", {
+  testthat::skip_on_cran()
+  skip_if_no_libtorch()
+  testthat::skip_if(.torch_once(), "torch takes a number only once here")
+  local_no_limits(8L)
+  withr::local_options(pigauto.train_threads = 2, pigauto.device = "cpu")
+  before <- torch::torch_get_num_threads()
+  withr::defer(torch::torch_set_num_threads(before))
+  torch::torch_set_num_threads(4L)
+  testthat::skip_if(.resolve_threads()$n < 2L, "this session is limited to 1 thread")
+  d <- small_data()
+  seen <- list()
+  note <- function(stage) {
+    now <- .threads_get()
+    seen[[stage]] <<- unique(c(seen[[stage]], torch::torch_get_num_threads()))
+    seen$matrix <<- unique(stats::na.omit(c(seen$matrix, now$blas_threads)))
+  }
+  fit <- fit_pigauto; base <- .fit_baseline_dispatch; setup <- .column_loss_plan; gates <- calibrate_gates
+  after <- predict.pigauto_fit; code <- .fast_network(); in_r <- .train_column_nets_r
+  loop <- function(...) { note("loop"); code$train(...) }
+  testthat::local_mocked_bindings(
+    fit_pigauto = function(...) { note("fit"); fit(...) },
+    .fit_baseline_dispatch = function(...) { note("baseline"); base(...) },
+    .column_loss_plan = function(...) { note("setup"); setup(...) },
+    .fast_network = function() list(train = loop),
+    calibrate_gates = function(...) { note("calibration"); gates(...) },
+    predict.pigauto_fit = function(...) { note("predict"); after(...) },
+    .package = "pigauto")
+  run <- function(threads = NULL) suppressWarnings(suppressMessages(
+    impute(d$traits, d$tree, gnn = TRUE, epochs = 20L, threads = threads, seed = 1, verbose = FALSE)))
+  stages <- c("fit", "baseline", "setup", "loop", "calibration", "predict")
+  run()
+  expect_equal(unlist(seen[stages]), c(fit = 1, baseline = 1, setup = 1, loop = 2, calibration = 1, predict = 1))
+  expect_true(all(seen$matrix == 1))
+  expect_equal(torch::torch_get_num_threads(), 4)
+  expect_null(.thread_state$train)
+  seen <- list(); run(1L)
+  expect_equal(unlist(seen[stages]), c(fit = 1, baseline = 1, setup = 1, loop = 1, calibration = 1, predict = 1))
+  expect_equal(torch::torch_get_num_threads(), 4)
+  # the compiled loop fails: the number is back before the loop in R, and after the error of that one
+  seen <- list()
+  testthat::local_mocked_bindings(
+    .fast_network = function() list(train = function(...) { note("loop"); stop("no compiled loop") }),
+    .train_column_nets_r = function(...) { note("in R"); stop("broken") }, .package = "pigauto")
+  expect_error(run(), "broken")
+  expect_equal(unlist(seen[c("loop", "in R")]), c(loop = 2, "in R" = 1))
+  expect_equal(torch::torch_get_num_threads(), 4)
+  expect_null(.thread_state$train)
+  expect_null(.thread_state$budget)
+})
+
 # ---- every exported function -------------------------------------------------
 
 test_that("every exported function is either guarded or listed as not needing it", {

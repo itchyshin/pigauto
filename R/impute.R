@@ -418,6 +418,7 @@ impute <- function(traits, tree, species_col = NULL,
   .check_dots(names(list(...)), "impute", fit_pigauto)
   force(traits)
   .local_threads(threads)
+  if (isTRUE(gnn)) .local_train_threads()
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
   if (!is.null(seed)) withr::local_preserve_seed()
