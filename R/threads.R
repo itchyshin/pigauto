@@ -134,7 +134,7 @@
   invisible(budget)
 }
 
-# Experimental: options(pigauto.train_threads = 2). impute(gnn = TRUE) then runs on 1 thread, as with
+# Experimental: options(pigauto.train_threads = 2). impute(gnn = TRUE), called by the user, then runs on 1 thread, as with
 # `threads = 1`, except inside the compiled CPU training loop of the columns network, where torch gets 2
 # (.train_column_nets_fast()). Only where the call itself may use 2: not with a limit of 1 from the argument,
 # the session, the process or a fork, not on a Mac, where torch's number cannot be put back, and not where the

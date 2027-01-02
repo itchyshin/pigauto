@@ -664,6 +664,12 @@ test_that("with the opt-in, impute() has 1 torch thread in every stage and 2 ins
   seen <- list(); run(1L)
   expect_equal(unlist(seen[stages]), c(fit = 1, baseline = 1, setup = 1, loop = 1, calibration = 1, predict = 1))
   expect_equal(torch::torch_get_num_threads(), 4)
+  # an impute() call made from inside another guarded call is left as it was
+  seen <- list()
+  (function() { .local_threads(); run() })()
+  expect_equal(unlist(seen[stages]), c(fit = 2, baseline = 2, setup = 2, loop = 2, calibration = 2, predict = 2))
+  expect_null(.thread_state$train)
+  expect_equal(torch::torch_get_num_threads(), 4)
   # the compiled loop fails: the number is back before the loop in R, and after the error of that one
   seen <- list()
   testthat::local_mocked_bindings(
